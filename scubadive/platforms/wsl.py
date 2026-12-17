@@ -1,8 +1,8 @@
 """WSL backend: drives Windows through PowerShell / User32 interop.
 
 Display size comes from the Windows virtual screen metric, screenshots use
-System.Drawing, and input uses SendInput-like User32 SetCursorPos +
-mouse_event/keybd_event invoked via powershell.exe. Falls back to recorded
+System.Drawing, and input uses User32 SendInput, SetCursorPos,
+mouse_event and keybd_event via powershell.exe. Falls back to recorded
 actions when powershell.exe is unavailable (e.g. tests on mac/Linux).
 """
 
@@ -151,19 +151,19 @@ class WSLPlatform:
             f"[void][W.U]::SetCursorPos({int(x)}, {int(y)})"
         )
 
-    def _mouse(self, down: bool, up: bool) -> None:
-        self._run_ps(
-            "Add-Type -Namespace W -Name U -MemberDefinition '"
-            "[DllImport(\"user32.dll\")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.UIntPtr e);';"
-            f"[W.U]::mouse_event({down},0,0,0,[UIntPtr]::Zero);"
-            f"[W.U]::mouse_event({up},0,0,0,[UIntPtr]::Zero)"
+    def _mouse(self, down: int, up: int, count: int) -> None:
+        # Keep successive clicks within the Windows double-click interval.
+        pair = (
+            f"[ScubaInput.Native]::mouse_event({down},0,0,0,[UIntPtr]::Zero);"
+            f"[ScubaInput.Native]::mouse_event({up},0,0,0,[UIntPtr]::Zero);"
         )
+        self._run_ps(_INPUT_TYPE + pair * count)
 
     def click(self, button: str = "left", count: int = 1) -> None:
         self._events.append(("click", button, count))
         down, up = MOUSE_EVENT[button]
-        for _ in range(count):
-            self._mouse(down, up)
+        if count > 0:
+            self._mouse(down, up, count)
 
     def mouse_down(self, button: str = "left") -> None:
         self._events.append(("mouse_down", button))
@@ -220,9 +220,9 @@ class WSLPlatform:
 
     def type_text(self, text: str) -> None:
         self._events.append(("type_text", text))
-        for ch in text:
-            self._key_event(self._vk(ch), False)
-            self._key_event(self._vk(ch), True)
+        for start in range(0, len(text), 200):
+            chunk = text[start:start + 200]
+            self._run_ps(_text_script(chunk))
 
     def symbolic_hotkey(self, name: str) -> None:
         self._events.append(("symbolic_hotkey", name))
@@ -236,3 +236,70 @@ class WSLPlatform:
         self._events.append(("sleep", ms))
         if not self.dry_run and ms > 0:
             time.sleep(ms / 1000.0)
+
+
+_INPUT_TYPE = r"""Add-Type -Namespace ScubaInput -Name Native -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)]
+public struct KEYBDINPUT {
+    public ushort wVk, wScan;
+    public uint dwFlags, time;
+    public System.UIntPtr dwExtraInfo;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct MOUSEINPUT {
+    public int dx, dy;
+    public uint mouseData, dwFlags, time;
+    public System.UIntPtr dwExtraInfo;
+}
+
+[StructLayout(LayoutKind.Explicit)]
+public struct InputUnion {
+    [FieldOffset(0)] public MOUSEINPUT mi;
+    [FieldOffset(0)] public KEYBDINPUT ki;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct INPUT {
+    public uint type;
+    public InputUnion u;
+}
+
+[DllImport("user32.dll")]
+public static extern uint SendInput(uint count, INPUT[] inputs, int cbSize);
+
+[DllImport("user32.dll")]
+public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, System.UIntPtr extra);
+
+public static void TypeText(string text) {
+    const uint INPUT_KEYBOARD = 1, KEYEVENTF_UNICODE = 0x0004, KEYEVENTF_KEYUP = 0x0002;
+    const ushort VK_RETURN = 0x0D, VK_TAB = 0x09;
+    INPUT[] inputs = new INPUT[text.Length * 2];
+    int count = 0;
+    foreach (char ch in text) {
+        if (ch == '\r') continue;
+        INPUT key = new INPUT();
+        key.type = INPUT_KEYBOARD;
+        if (ch == '\n' || ch == '\t') {
+            key.u.ki.wVk = ch == '\n' ? VK_RETURN : VK_TAB;
+        } else {
+            key.u.ki.wScan = ch;
+            key.u.ki.dwFlags = KEYEVENTF_UNICODE;
+        }
+        inputs[count++] = key;
+        key.u.ki.dwFlags |= KEYEVENTF_KEYUP;
+        inputs[count++] = key;
+    }
+    if (count > 0) SendInput((uint)count, inputs, Marshal.SizeOf(typeof(INPUT)));
+}
+'@
+"""
+
+
+def _text_script(chunk: str) -> str:
+    encoded = base64.b64encode(chunk.encode("utf-8")).decode("ascii")
+    return (
+        _INPUT_TYPE
+        + f"$text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}'));"
+        "[ScubaInput.Native]::TypeText($text)"
+    )

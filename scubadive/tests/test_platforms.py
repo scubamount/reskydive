@@ -1,9 +1,11 @@
-import os
+import base64
+import re
 
 import pytest
 
 from scubadive.platforms import detect_platform, get_platform
 from scubadive.platforms.base import MemoryPlatform
+from scubadive.platforms.wsl import WSLPlatform
 
 
 def test_get_platform_memory():
@@ -68,6 +70,52 @@ def test_wsl_platform_dry_run():
     p.scroll(120, 0)
     p.set_clipboard("hello")
     assert p.pointer().x == 5 and p.pointer().y == 6
+
+
+@pytest.fixture
+def wsl_scripts(monkeypatch):
+    p = WSLPlatform()
+    scripts = []
+    monkeypatch.setattr(p, "_run_ps", scripts.append)
+    return p, scripts
+
+
+def _script_text(script):
+    match = re.search(r"FromBase64String\('([^']+)'\)", script)
+    assert match
+    return base64.b64decode(match.group(1), validate=True).decode("utf-8")
+
+
+class TestWSLInput:
+    def test_type_text_one_call(self, wsl_scripts):
+        p, scripts = wsl_scripts
+        text = "Hello, World!\n"
+        p.type_text(text)
+        assert len(scripts) == 1
+        assert "SendInput" in scripts[0]
+        assert base64.b64encode(text.encode()).decode() in scripts[0]
+        assert p._events == [("type_text", text)]
+
+    def test_type_text_chunks(self, wsl_scripts):
+        p, scripts = wsl_scripts
+        text = "a" * 199 + "🐠" + "b" * 250
+        p.type_text(text)
+        assert len(scripts) == 3
+        assert [_script_text(s) for s in scripts] == [text[:200], text[200:400], text[400:]]
+
+    def test_type_text_round_trip(self, wsl_scripts):
+        p, scripts = wsl_scripts
+        text = "Café ' \" $()\t\r\n"
+        p.type_text(text)
+        assert _script_text(scripts[0]) == text
+        assert text not in scripts[0]
+
+    def test_double_click_one_call(self, wsl_scripts):
+        p, scripts = wsl_scripts
+        p.click("left", 2)
+        assert len(scripts) == 1
+        assert re.findall(r"::mouse_event\((\d+),", scripts[0]) == ["2", "4", "2", "4"]
+        assert p._events == [("click", "left", 2)]
 
 
 def test_windows_platform_dry_run():
