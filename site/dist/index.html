@@ -21,7 +21,6 @@
   <meta name="twitter:image" content="https://scubamount.github.io/scubadive/assets/og-card.png">
   <meta name="twitter:image:alt" content="Give your AI a desktop. Scubadive highlights Export in an illustrated report editor.">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="preload" href="assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     try {
@@ -46,17 +45,19 @@
       <a href="index.html#wiki">Wiki</a>
       <a href="https://github.com/scubamount/scubadive" target="_blank" rel="noopener">GitHub</a>
     </nav>
-    <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Night mode</button>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Dark mode</button>
   </div>
 </header>
 
 <main id="main">
-<section class="hero">
+<div class="depth-gauge" aria-hidden="true"><output>00 m</output><div class="scale"></div><div class="marker"></div><span>DEPTH</span></div>
+<section class="hero" data-depth="0">
   <div class="container hero-grid">
     <div class="hero-copy">
+      <p class="depth-tag"><span class="depth-value">00 m</span><span>Surface / open-source computer use</span></p>
       <h1>Give your AI <br>a desktop<span class="mark">.</span></h1>
       <p>Scubadive lets your own AI model see your screen, operate applications and perform tasks using your mouse and keyboard.</p>
-      <p class="tagline">Run locally. Choose your model. Stay in control.</p>
+      <p class="tagline"><span>Run locally.</span><span>Choose your model.</span><span>Stay in control.</span></p>
       <div class="hero-actions">
         <a class="btn" href="#walkthrough"><svg width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><path d="M1 0 13 7 1 14Z" fill="currentColor"/></svg>Watch it work</a>
         <a class="btn btn--quiet" href="#run">Get started</a>
@@ -180,7 +181,7 @@
   </div>
 </section>
 
-<section id="walkthrough" tabindex="-1" aria-labelledby="walkthrough-title">
+<section id="walkthrough" tabindex="-1" data-depth="5" aria-labelledby="walkthrough-title">
   <h2 class="visually-hidden" id="walkthrough-title">Export a report as a PDF</h2>
   <div class="container story-grid">
     <figure class="story-stage">
@@ -310,10 +311,10 @@
   </div>
 </section>
 
-<section class="section" id="run" aria-labelledby="run-title">
+<section class="section" id="run" data-depth="10" aria-labelledby="run-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="run-title">Get started.</h2>
+      <div><p class="depth-tag"><span class="depth-value">10 m</span><span>First dive</span></p><h2 id="run-title">Get started.</h2></div>
       <p>Try the export commands with Python 3.11 or newer. This first run needs no model or desktop permissions. It simulates input only. It won’t create a PDF.</p>
     </div>
     <div class="run-grid">
@@ -345,10 +346,10 @@ cd scubadive</code></pre><button class="copy-btn" type="button" data-copy="cmd-c
   </div>
 </section>
 
-<section class="section" id="language" aria-labelledby="language-title">
+<section class="section" id="language" data-depth="18" aria-labelledby="language-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="language-title">One command per line.</h2>
+      <div><p class="depth-tag"><span class="depth-value">18 m</span><span>Command language</span></p><h2 id="language-title">One command per line.</h2></div>
       <p>The parser ignores blank lines, <code># </code> comments and code fences. If a line is invalid, <code>exec</code> rejects the batch before it runs.</p>
     </div>
     <div class="lang-grid">
@@ -364,10 +365,10 @@ cd scubadive</code></pre><button class="copy-btn" type="button" data-copy="cmd-c
   </div>
 </section>
 
-<section class="section" id="inside" aria-labelledby="inside-title">
+<section class="section" id="inside" data-depth="25" aria-labelledby="inside-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="inside-title">From a request to a result.</h2>
+      <div><p class="depth-tag"><span class="depth-value">25 m</span><span>Inside the loop</span></p><h2 id="inside-title">From a request to a result.</h2></div>
       <p>Use a vision model to work with apps that have no automation API. Scubadive translates its instructions into mouse and keyboard actions.</p>
     </div>
     <figure class="loop-figure">
@@ -383,16 +384,16 @@ cd scubadive</code></pre><button class="copy-btn" type="button" data-copy="cmd-c
     <div class="table-scroll">
       <table class="module-table">
         <thead><tr><th scope="col">Module</th><th scope="col">Role</th><th scope="col">Lines</th></tr></thead>
-        <tbody><tr><td>scubadive/commands.py</td><td>Command dataclass, parser, validator, and reply splitter</td><td>1119</td></tr><tr><td>scubadive/executor.py</td><td>DesktopExecutor: dispatch, hold state, timing, confirmation</td><td>642</td></tr><tr><td>scubadive/drawings.py</td><td>Glass drawing nodes, canvases, ink strokes, and dismissal</td><td>451</td></tr><tr><td>scubadive/store.py</td><td>SQLite task store with locked public methods</td><td>402</td></tr><tr><td>scubadive/platforms/linux.py</td><td>ydotool and grim on Wayland, xdotool on X11</td><td>365</td></tr><tr><td>scubadive/session.py</td><td>Model replies, command execution and optional vision</td><td>354</td></tr><tr><td>scubadive/platforms/macos.py</td><td>Quartz input, screencapture PNGs and AppKit image clipboard</td><td>333</td></tr><tr><td>scubadive/cli.py</td><td>Argument parser and subcommands</td><td>324</td></tr><tr><td>scubadive/platforms/wsl.py</td><td>PowerShell and User32 interop</td><td>296</td></tr><tr><td>scubadive/platforms/base.py</td><td>Platform protocol, capabilities, MemoryPlatform</td><td>295</td></tr><tr><td>scubadive/models.py</td><td>Echo, OpenAI-compatible, command, and script providers</td><td>260</td></tr><tr><td>scubadive/codec.py</td><td>PCM/Opus checks, Annex B parsing, frame-token estimate</td><td>252</td></tr><tr><td>scubadive/server.py</td><td>Threaded HTTP engine over Session</td><td>234</td></tr><tr><td>scubadive/protocol.py</td><td>Scubadive v1 event tuples, 65,536-byte frames, decoder</td><td>171</td></tr><tr><td>scubadive/records.py</td><td>Portable action receipts. A recording is data, never a command stream.</td><td>127</td></tr><tr><td>scubadive/config.py</td><td>Config and ModelSpec dataclasses with TOML/JSON loading</td><td>126</td></tr><tr><td>scubadive/geometry.py</td><td>Picture, colors, coordinates, speeds, and identifiers</td><td>120</td></tr><tr><td>scubadive/prompts.py</td><td>System prompt carrying the command-language contract</td><td>113</td></tr><tr><td>scubadive/platforms/__init__.py</td><td>Platform detection and factory</td><td>88</td></tr><tr><td>scubadive/__init__.py</td><td>Public exports and package version</td><td>38</td></tr><tr><td>scubadive/platforms/windows.py</td><td>Windows capability profile over the WSL backend</td><td>7</td></tr><tr><td>scubadive/__main__.py</td><td>python -m scubadive entry</td><td>4</td></tr></tbody>
+        <tbody><tr><td>scubadive/commands.py</td><td>Command dataclass, parser, validator, and reply splitter</td><td><span class="lines"><i style="--w:100%"></i><b>1119</b></span></td></tr><tr><td>scubadive/executor.py</td><td>DesktopExecutor: dispatch, hold state, timing, confirmation</td><td><span class="lines"><i style="--w:57%"></i><b>642</b></span></td></tr><tr><td>scubadive/drawings.py</td><td>Glass drawing nodes, canvases, ink strokes, and dismissal</td><td><span class="lines"><i style="--w:40%"></i><b>451</b></span></td></tr><tr><td>scubadive/store.py</td><td>SQLite task store with locked public methods</td><td><span class="lines"><i style="--w:36%"></i><b>402</b></span></td></tr><tr><td>scubadive/platforms/linux.py</td><td>ydotool and grim on Wayland, xdotool on X11</td><td><span class="lines"><i style="--w:33%"></i><b>365</b></span></td></tr><tr><td>scubadive/session.py</td><td>Model replies, command execution and optional vision</td><td><span class="lines"><i style="--w:32%"></i><b>354</b></span></td></tr><tr><td>scubadive/platforms/macos.py</td><td>Quartz input, screencapture PNGs and AppKit image clipboard</td><td><span class="lines"><i style="--w:30%"></i><b>333</b></span></td></tr><tr><td>scubadive/cli.py</td><td>Argument parser and subcommands</td><td><span class="lines"><i style="--w:29%"></i><b>324</b></span></td></tr><tr><td>scubadive/platforms/wsl.py</td><td>PowerShell and User32 interop</td><td><span class="lines"><i style="--w:26%"></i><b>296</b></span></td></tr><tr><td>scubadive/platforms/base.py</td><td>Platform protocol, capabilities, MemoryPlatform</td><td><span class="lines"><i style="--w:26%"></i><b>295</b></span></td></tr><tr><td>scubadive/models.py</td><td>Echo, OpenAI-compatible, command, and script providers</td><td><span class="lines"><i style="--w:23%"></i><b>260</b></span></td></tr><tr><td>scubadive/codec.py</td><td>PCM/Opus checks, Annex B parsing, frame-token estimate</td><td><span class="lines"><i style="--w:23%"></i><b>252</b></span></td></tr><tr><td>scubadive/server.py</td><td>Threaded HTTP engine over Session</td><td><span class="lines"><i style="--w:21%"></i><b>234</b></span></td></tr><tr><td>scubadive/protocol.py</td><td>Scubadive v1 event tuples, 65,536-byte frames, decoder</td><td><span class="lines"><i style="--w:15%"></i><b>171</b></span></td></tr><tr><td>scubadive/records.py</td><td>Portable action receipts. A recording is data, never a command stream.</td><td><span class="lines"><i style="--w:11%"></i><b>127</b></span></td></tr><tr><td>scubadive/config.py</td><td>Config and ModelSpec dataclasses with TOML/JSON loading</td><td><span class="lines"><i style="--w:11%"></i><b>126</b></span></td></tr><tr><td>scubadive/geometry.py</td><td>Picture, colors, coordinates, speeds, and identifiers</td><td><span class="lines"><i style="--w:11%"></i><b>120</b></span></td></tr><tr><td>scubadive/prompts.py</td><td>System prompt carrying the command-language contract</td><td><span class="lines"><i style="--w:10%"></i><b>113</b></span></td></tr><tr><td>scubadive/platforms/__init__.py</td><td>Platform detection and factory</td><td><span class="lines"><i style="--w:8%"></i><b>88</b></span></td></tr><tr><td>scubadive/__init__.py</td><td>Public exports and package version</td><td><span class="lines"><i style="--w:3%"></i><b>38</b></span></td></tr><tr><td>scubadive/platforms/windows.py</td><td>Windows capability profile over the WSL backend</td><td><span class="lines"><i style="--w:1%"></i><b>7</b></span></td></tr><tr><td>scubadive/__main__.py</td><td>python -m scubadive entry</td><td><span class="lines"><i style="--w:0%"></i><b>4</b></span></td></tr></tbody>
       </table>
     </div>
   </div>
 </section>
 
-<section class="section section--invert" id="evidence" aria-labelledby="evidence-title">
+<section class="section" id="evidence" data-depth="32" aria-labelledby="evidence-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="evidence-title">What the rebuild is based on.</h2>
+      <div><p class="depth-tag"><span class="depth-value">32 m</span><span>Evidence</span></p><h2 id="evidence-title">What the rebuild is based on.</h2></div>
       <p>The ledger identifies the original Mac app. The counts describe Scubadive’s Python source, not platform test results.</p>
     </div>
     <div class="evidence-grid">
@@ -408,10 +409,10 @@ cd scubadive</code></pre><button class="copy-btn" type="button" data-copy="cmd-c
   </div>
 </section>
 
-<section class="section" id="wiki" aria-labelledby="wiki-title">
+<section class="section" id="wiki" data-depth="40" aria-labelledby="wiki-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="wiki-title">Guides and references.</h2>
+      <div><p class="depth-tag"><span class="depth-value">40 m</span><span>Logbook</span></p><h2 id="wiki-title">Guides and references.</h2></div>
       <p>Curated guides explain the contract; generated reference pages are rebuilt from source and checked in CI. The manifest records the byte size and SHA-256 of every page.</p>
     </div>
     <div class="wiki-grid">

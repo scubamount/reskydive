@@ -711,7 +711,7 @@ def page_shell(
       <a href="{root}index.html#wiki">Wiki</a>
       <a href="{REPO_URL}" target="_blank" rel="noopener">GitHub</a>
     </nav>
-    <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Night mode</button>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Dark mode</button>
   </div>
 </header>"""
     footer = f"""
@@ -749,7 +749,6 @@ def page_shell(
   <meta name="twitter:image" content="{OG_IMAGE_URL}">
   <meta name="twitter:image:alt" content="{html.escape(OG_IMAGE_ALT, quote=True)}">
   <link rel="icon" type="image/svg+xml" href="{root}assets/favicon.svg">
-  <link rel="preload" href="{root}assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{root}assets/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     try {{
@@ -801,6 +800,10 @@ def sidebar_html(out_rel: str, descriptions: dict[str, str]) -> str:
 # Home page
 
 
+def depth_tag(depth: int, label: str) -> str:
+    return f'<p class="depth-tag"><span class="depth-value">{depth:02d} m</span><span>{html.escape(label)}</span></p>'
+
+
 def figure(value: str, label: str) -> str:
     return f'<div class="figure"><span class="value">{html.escape(value)}</span><span class="label">{html.escape(label)}</span></div>'
 
@@ -834,7 +837,7 @@ def build_walkthrough(trace: dict[str, Any]) -> str:
           </div>
         </article>""")
     return f"""
-<section id="walkthrough" tabindex="-1" aria-labelledby="walkthrough-title">
+<section id="walkthrough" tabindex="-1" data-depth="5" aria-labelledby="walkthrough-title">
   <h2 class="visually-hidden" id="walkthrough-title">Export a report as a PDF</h2>
   <div class="container story-grid">
     <figure class="story-stage">
@@ -874,12 +877,14 @@ def build_index(
     )
     hero = f"""
 <main id="main">
-<section class="hero">
+<div class="depth-gauge" aria-hidden="true"><output>00 m</output><div class="scale"></div><div class="marker"></div><span>DEPTH</span></div>
+<section class="hero" data-depth="0">
   <div class="container hero-grid">
     <div class="hero-copy">
+      {depth_tag(0, "Surface / open-source computer use")}
       <h1>Give your AI <br>a desktop<span class="mark">.</span></h1>
       <p>Scubadive lets your own AI model see your screen, operate applications and perform tasks using your mouse and keyboard.</p>
-      <p class="tagline">Run locally. Choose your model. Stay in control.</p>
+      <p class="tagline"><span>Run locally.</span><span>Choose your model.</span><span>Stay in control.</span></p>
       <div class="hero-actions">
         <a class="btn" href="#walkthrough"><svg width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><path d="M1 0 13 7 1 14Z" fill="currentColor"/></svg>Watch it work</a>
         <a class="btn btn--quiet" href="#run">Get started</a>
@@ -948,10 +953,10 @@ def build_index(
         for k, v in limits
     )
     language = f"""
-<section class="section" id="language" aria-labelledby="language-title">
+<section class="section" id="language" data-depth="18" aria-labelledby="language-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="language-title">One command per line.</h2>
+      <div>{depth_tag(18, "Command language")}<h2 id="language-title">One command per line.</h2></div>
       <p>The parser ignores blank lines, <code># </code> comments and code fences. If a line is invalid, <code>exec</code> rejects the batch before it runs.</p>
     </div>
     <div class="lang-grid">
@@ -969,15 +974,17 @@ def build_index(
 """
 
     # Inside section
+    longest = max((m["lines"] for m in modules), default=1) or 1
     module_rows = "".join(
-        f"<tr><td>{html.escape(m['path'])}</td><td>{html.escape(m['role'])}</td><td>{m['lines']}</td></tr>"
+        f"<tr><td>{html.escape(m['path'])}</td><td>{html.escape(m['role'])}</td>"
+        f'<td><span class="lines"><i style="--w:{round(100 * m["lines"] / longest)}%"></i><b>{m["lines"]}</b></span></td></tr>'
         for m in modules
     )
     inside = f"""
-<section class="section" id="inside" aria-labelledby="inside-title">
+<section class="section" id="inside" data-depth="25" aria-labelledby="inside-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="inside-title">From a request to a result.</h2>
+      <div>{depth_tag(25, "Inside the loop")}<h2 id="inside-title">From a request to a result.</h2></div>
       <p>Use a vision model to work with apps that have no automation API. Scubadive translates its instructions into mouse and keyboard actions.</p>
     </div>
     <figure class="loop-figure">
@@ -1028,10 +1035,10 @@ def build_index(
         ]
     )
     evidence = f"""
-<section class="section section--invert" id="evidence" aria-labelledby="evidence-title">
+<section class="section" id="evidence" data-depth="32" aria-labelledby="evidence-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="evidence-title">What the rebuild is based on.</h2>
+      <div>{depth_tag(32, "Evidence")}<h2 id="evidence-title">What the rebuild is based on.</h2></div>
       <p>The ledger identifies the original Mac app. The counts describe Scubadive’s Python source, not platform test results.</p>
     </div>
     <div class="evidence-grid">
@@ -1058,10 +1065,10 @@ def build_index(
         for step in actions
     )
     run = f"""
-<section class="section" id="run" aria-labelledby="run-title">
+<section class="section" id="run" data-depth="10" aria-labelledby="run-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="run-title">Get started.</h2>
+      <div>{depth_tag(10, "First dive")}<h2 id="run-title">Get started.</h2></div>
       <p>Try the export commands with Python {html.escape(python_req)} or newer. This first run needs no model or desktop permissions. It simulates input only. It won’t create a PDF.</p>
     </div>
     <div class="run-grid">
@@ -1104,10 +1111,10 @@ def build_index(
         return f'<div class="wiki-group"><h3>{html.escape(title)}</h3><ul>{"".join(items)}</ul></div>'
 
     wiki = f"""
-<section class="section" id="wiki" aria-labelledby="wiki-title">
+<section class="section" id="wiki" data-depth="40" aria-labelledby="wiki-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="wiki-title">Guides and references.</h2>
+      <div>{depth_tag(40, "Logbook")}<h2 id="wiki-title">Guides and references.</h2></div>
       <p>Curated guides explain the contract; generated reference pages are rebuilt from source and checked in CI. The manifest records the byte size and SHA-256 of every page.</p>
     </div>
     <div class="wiki-grid">

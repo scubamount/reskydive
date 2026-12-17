@@ -40,7 +40,7 @@
       }
       if (toggle) {
         toggle.setAttribute("aria-pressed", theme === "night" ? "true" : "false");
-        toggle.textContent = theme === "night" ? "Paper mode" : "Night mode";
+        toggle.textContent = theme === "night" ? "Light mode" : "Dark mode";
       }
     }
 
@@ -287,8 +287,45 @@
     draw();
   }
 
+  /* Depth gauge: reads the depth of the section at the middle of the viewport
+     and interpolates toward the next one. Purely decorative. */
+
+  function initDepthGauge() {
+    const gauge = $(".depth-gauge");
+    const zones = $all("[data-depth]");
+    if (!gauge || !zones.length) return;
+    const readout = $("output", gauge);
+    const deepest = Math.max(...zones.map(z => Number(z.dataset.depth)));
+    let frame;
+
+    function draw() {
+      frame = null;
+      const line = innerHeight / 2;
+      let depth = 0;
+      zones.forEach((zone, i) => {
+        const box = zone.getBoundingClientRect();
+        if (box.top > line || box.bottom <= line) return;
+        const here = Number(zone.dataset.depth);
+        const next = zones[i + 1] ? Number(zones[i + 1].dataset.depth) : here;
+        const t = Math.max(0, Math.min(1, (line - box.top) / Math.max(1, box.height)));
+        depth = here + (next - here) * t;
+      });
+      if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) depth = deepest;
+      gauge.style.setProperty("--dive", (depth / deepest).toFixed(4));
+      readout.textContent = `${String(Math.round(depth)).padStart(2, "0")} m`;
+    }
+
+    function update() {
+      if (!frame) frame = requestAnimationFrame(draw);
+    }
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    draw();
+  }
+
   function init() {
     initTheme();
+    initDepthGauge();
     initCopyButtons();
     initBench();
     initWalkthrough();
