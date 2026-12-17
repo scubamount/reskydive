@@ -2,7 +2,7 @@
 
 Generated inventory of test modules and test functions under
 `scubadive/tests/`. Run them with `python3 -m pytest scubadive/tests -q`.
-Total tests: **91**
+Total tests: **104**
 
 
 ## `scubadive/tests/test_cli_server.py` (9 tests)
@@ -96,6 +96,22 @@ Total tests: **91**
 - `test_linux_platform_dry_run`
 - `test_wsl_platform_dry_run`
 - `test_windows_platform_dry_run`
+
+## `scubadive/tests/test_regressions.py` (13 tests)
+
+- `test_windows_garbled_click_reply_is_retried_not_fatal`
+- `test_bracketed_usage_syntax_is_retried`
+- `test_first_request_carries_a_screenshot`
+- `test_task_survives_a_long_run`
+- `test_model_is_told_which_commands_failed`
+- `test_windows_typing_is_one_call_with_exact_text`
+- `test_kde_wayland_screenshot_is_not_empty`
+- `test_missing_ydotoold_is_an_error_not_a_silent_success`
+- `test_linux_alt_space_resolves`
+- `test_text_with_apostrophe_is_typed`
+- `test_windows_double_click_is_one_powershell_call`
+- `test_unknown_key_does_not_leave_ctrl_held`
+- `test_only_the_newest_screenshot_is_sent`
 
 ## `scubadive/tests/test_store_session.py` (13 tests)
 
