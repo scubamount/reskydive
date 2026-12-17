@@ -16,7 +16,7 @@ from typing import Callable, Optional
 from .commands import Command
 from .drawings import DrawingError, DrawingStore
 from .geometry import Picture, SPEED_PRESETS
-from .platforms.base import Platform, Screenshot
+from .platforms.base import Platform, PlatformError, Screenshot
 
 # "Ordinary pointer moves at rates above [N] points per second move immediately."
 FAST_MOVE_THRESHOLD = SPEED_PRESETS["fast"]
@@ -167,7 +167,7 @@ class DesktopExecutor:
         for i, cmd in enumerate(commands):
             try:
                 results.append(self.execute(cmd, picture))
-            except ExecutorError as exc:
+            except (ExecutorError, PlatformError) as exc:
                 self.release_all()
                 results.append(CommandResult(command=cmd, ok=False, error=str(exc)))
                 for rest in commands[i + 1 :]:

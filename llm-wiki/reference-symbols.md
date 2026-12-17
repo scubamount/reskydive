@@ -256,61 +256,65 @@ Source: `scubadive/platforms/__init__.py` (module docstring: Platform backends: 
 
 Source: `scubadive/platforms/base.py` (module docstring: Platform abstraction: everything a desktop executor needs from the OS.)
 
+### `class PlatformError`(RuntimeError)
+
+- Line 11. A platform backend could not perform an input or capture action.
+
 ### `class DisplayInfo`
 
-- Line 12. A capturable display in desktop points.
-  - `picture(self) -> Picture` (line 23)
+- Line 16. A capturable display in desktop points.
+  - `picture(self) -> Picture` (line 27)
 
 ### `class Screenshot`
 
-- Line 28. A screen picture: PNG bytes plus its size in points.
-  - `as_base64(self) -> str` (line 36)
+- Line 32. A screen picture: PNG bytes plus its size in points.
+  - `as_base64(self) -> str` (line 40)
 
 ### `class PointerState`
 
-- Line 43. 
+- Line 47. 
 
 ### `class PlatformCapabilities`
 
-- Line 50. What the current platform supports (drives executor validation).
+- Line 54. What the current platform supports (drives executor validation).
 
 ### `class Platform`(Protocol)
 
-- Line 64. Desktop control backend.
-  - `displays(self) -> list[DisplayInfo]` (line 70)
-  - `picture(self, display_id: str='') -> Picture` (line 72)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 74)
-  - `pointer(self) -> PointerState` (line 76)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 78)
-  - `click(self, button: str='left', count: int=1) -> None` (line 80)
-  - `mouse_down(self, button: str='left') -> None` (line 82)
-  - `mouse_up(self, button: str='left') -> None` (line 84)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 86)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 88)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 90)
-  - `type_text(self, text: str) -> None` (line 92)
-  - `symbolic_hotkey(self, name: str) -> None` (line 94)
-  - `set_clipboard(self, text: str) -> None` (line 96)
-  - `sleep_ms(self, ms: float) -> None` (line 98)
+- Line 68. Desktop control backend.
+  - `displays(self) -> list[DisplayInfo]` (line 74)
+  - `picture(self, display_id: str='') -> Picture` (line 76)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 78)
+  - `pointer(self) -> PointerState` (line 80)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 82)
+  - `click(self, button: str='left', count: int=1) -> None` (line 84)
+  - `mouse_down(self, button: str='left') -> None` (line 86)
+  - `mouse_up(self, button: str='left') -> None` (line 88)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 90)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 92)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 94)
+  - `type_text(self, text: str) -> None` (line 96)
+  - `symbolic_hotkey(self, name: str) -> None` (line 98)
+  - `set_clipboard(self, text: str) -> None` (line 100)
+  - `sleep_ms(self, ms: float) -> None` (line 102)
 
 ### `class MemoryPlatform`
 
-- Line 102. In-memory platform used for tests, WSL fallbacks and offline demos.
-  - `displays(self) -> list[DisplayInfo]` (line 121)
-  - `picture(self, display_id: str='') -> Picture` (line 124)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 127)
-  - `pointer(self) -> PointerState` (line 130)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 133)
-  - `click(self, button: str='left', count: int=1) -> None` (line 137)
-  - `mouse_down(self, button: str='left') -> None` (line 140)
-  - `mouse_up(self, button: str='left') -> None` (line 144)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 148)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 151)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 155)
-  - `type_text(self, text: str) -> None` (line 159)
-  - `symbolic_hotkey(self, name: str) -> None` (line 162)
-  - `set_clipboard(self, text: str) -> None` (line 165)
-  - `sleep_ms(self, ms: float) -> None` (line 169)
+- Line 106. In-memory platform used for tests, WSL fallbacks and offline demos.
+  - `displays(self) -> list[DisplayInfo]` (line 125)
+  - `picture(self, display_id: str='') -> Picture` (line 128)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 131)
+  - `pointer(self) -> PointerState` (line 134)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 137)
+  - `click(self, button: str='left', count: int=1) -> None` (line 141)
+  - `mouse_down(self, button: str='left') -> None` (line 144)
+  - `mouse_up(self, button: str='left') -> None` (line 148)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 152)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 155)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 159)
+  - `type_text(self, text: str) -> None` (line 163)
+  - `symbolic_hotkey(self, name: str) -> None` (line 166)
+  - `set_clipboard(self, text: str) -> None` (line 169)
+  - `sleep_ms(self, ms: float) -> None` (line 173)
 
 
 ## `scubadive.platforms.linux`
@@ -319,23 +323,23 @@ Source: `scubadive/platforms/linux.py` (module docstring: Linux / Omarchy deskto
 
 ### `class LinuxPlatform`
 
-- Line 108. 
-  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 111)
-  - `displays(self) -> list[DisplayInfo]` (line 192)
-  - `picture(self, display_id: str='') -> Picture` (line 203)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 210)
-  - `pointer(self) -> PointerState` (line 256)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 275)
-  - `click(self, button: str='left', count: int=1) -> None` (line 283)
-  - `mouse_down(self, button: str='left') -> None` (line 297)
-  - `mouse_up(self, button: str='left') -> None` (line 305)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 313)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 338)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 347)
-  - `type_text(self, text: str) -> None` (line 356)
-  - `symbolic_hotkey(self, name: str) -> None` (line 363): Linux has no Carbon symbolic hotkeys; map the common ones.
-  - `set_clipboard(self, text: str) -> None` (line 379)
-  - `sleep_ms(self, ms: float) -> None` (line 400)
+- Line 110. 
+  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 113)
+  - `displays(self) -> list[DisplayInfo]` (line 205)
+  - `picture(self, display_id: str='') -> Picture` (line 216)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 278)
+  - `pointer(self) -> PointerState` (line 344)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 363)
+  - `click(self, button: str='left', count: int=1) -> None` (line 371)
+  - `mouse_down(self, button: str='left') -> None` (line 385)
+  - `mouse_up(self, button: str='left') -> None` (line 393)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 401)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 426)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 435)
+  - `type_text(self, text: str) -> None` (line 444)
+  - `symbolic_hotkey(self, name: str) -> None` (line 451): Linux has no Carbon symbolic hotkeys; map the common ones.
+  - `set_clipboard(self, text: str) -> None` (line 467)
+  - `sleep_ms(self, ms: float) -> None` (line 488)
 
 
 ## `scubadive.platforms.macos`

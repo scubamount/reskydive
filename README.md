@@ -51,6 +51,25 @@ Install the console script with `pip install -e .`, or run
 `parse` and `exec` read stdin when no TEXT is given and expand literal `\n`
 into line breaks when the argument contains no real newline.
 
+## Linux setup
+
+Input on Linux goes through `ydotool` (Wayland, also X11) or `xdotool` (X11 only).
+`ydotool` needs its daemon running with access to `/dev/uinput`:
+
+```sh
+sudo ydotoold --socket-path="$XDG_RUNTIME_DIR/.ydotool_socket" --socket-own="$(id -u):$(id -g)" &
+export YDOTOOL_SOCKET="$XDG_RUNTIME_DIR/.ydotool_socket"
+```
+
+If the daemon is not reachable, input commands fail with an error that names
+`ydotoold` instead of silently doing nothing.
+
+Screenshots use `grim` on wlroots compositors (Hyprland, Sway), `spectacle` on
+KDE Plasma Wayland, `gnome-screenshot` on GNOME Wayland, and ImageMagick
+`import` or `scrot` on X11. Whole-desktop captures are cropped to the active
+display when ImageMagick is installed. On multi-monitor setups, absolute
+coordinates currently address the display at the desktop origin.
+
 ## Configuration
 
 Config is TOML or JSON (`--config PATH`, `$SCUBADIVE_CONFIG`, or

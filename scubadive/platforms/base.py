@@ -8,6 +8,10 @@ from typing import Optional, Protocol
 from ..geometry import Picture
 
 
+class PlatformError(RuntimeError):
+    """A platform backend could not perform an input or capture action."""
+
+
 @dataclass
 class DisplayInfo:
     """A capturable display in desktop points."""

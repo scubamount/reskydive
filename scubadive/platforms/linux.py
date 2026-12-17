@@ -11,11 +11,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import struct
 import subprocess
+import tempfile
 import time
 from typing import Any
 
-from .base import DisplayInfo, PlatformCapabilities, PointerState, Screenshot
+from .base import DisplayInfo, PlatformError, PlatformCapabilities, PointerState, Screenshot
 from ..geometry import Picture
 
 KEY_CODES_YDOTOOL = {
@@ -113,7 +115,16 @@ class LinuxPlatform:
         self._has_ydotool = shutil.which("ydotool") is not None
         self._has_xdotool = shutil.which("xdotool") is not None
         self._has_grim = shutil.which("grim") is not None
+        self._has_spectacle = shutil.which("spectacle") is not None
+        self._has_gnome_shot = shutil.which("gnome-screenshot") is not None
         self._has_x11 = bool(os.environ.get("DISPLAY"))
+        self._wayland = bool(
+            os.environ.get("WAYLAND_DISPLAY")
+            or os.environ.get("XDG_SESSION_TYPE") == "wayland"
+        )
+        desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+        self._kde = "kde" in desktop
+        self._gnome = "gnome" in desktop
         self.capabilities = PlatformCapabilities(
             name="linux",
             symbolic_hotkeys=False,
@@ -122,6 +133,8 @@ class LinuxPlatform:
             ink=True,
             drawings=True,
             screenshots=self._has_grim
+            or self._has_spectacle
+            or self._has_gnome_shot
             or shutil.which("import") is not None
             or shutil.which("scrot") is not None,
             key_names=tuple(KEY_CODES_YDOTOOL),
@@ -207,11 +220,71 @@ class LinuxPlatform:
         )
         return d.picture()
 
+    def _temp_shot(self, args: list[str], *, timeout: float = 15) -> bytes:
+        """Run a capture tool that writes to a temp file and return its bytes."""
+        f = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
+        tmp = f.name
+        f.close()
+        # Some tools (scrot) refuse to overwrite, so hand them a fresh path.
+        os.unlink(tmp)
+        try:
+            out = _run([tmp if a == "{tmp}" else a for a in args], timeout=timeout)
+            if out.returncode != 0:
+                return b""
+            data = b""
+            deadline = time.time() + 2.0
+            while True:
+                try:
+                    with open(tmp, "rb") as fh:
+                        data = fh.read()
+                except OSError:
+                    data = b""
+                if data or time.time() >= deadline:
+                    return data
+                time.sleep(0.1)
+        finally:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+    def _crop_png(self, png: bytes, display: DisplayInfo) -> bytes:
+        """Crop a whole-desktop capture to the given display rectangle."""
+        if len(png) < 24:
+            return png
+        try:
+            width, height = struct.unpack(">II", png[16:24])
+        except struct.error:
+            return png
+        w, h = int(display.width), int(display.height)
+        if width <= w and height <= h:
+            return png
+        tool = shutil.which("magick") or shutil.which("convert")
+        if not tool:
+            return png
+        x, y = int(display.x), int(display.y)
+        try:
+            out = _run(
+                [tool, "png:-", "-crop", f"{w}x{h}+{x}+{y}", "+repage", "png:-"],
+                input=png,
+                timeout=15,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return png
+        if out.returncode == 0 and out.stdout:
+            return out.stdout
+        return png
+
     def screenshot(self, display_id: str = "") -> Screenshot:
         pic = self.picture(display_id)
+        ds = self.displays()
+        display = next((d for d in ds if d.id == display_id), None) or next(
+            (d for d in ds if d.primary), ds[0]
+        )
         png = b""
+        source = "x11"
         if not self.dry_run:
-            if self._has_grim:
+            if self._has_grim and not (self._kde or self._gnome):
                 args = ["grim", "-"]
                 if display_id and display_id not in ("main", "0"):
                     args.insert(1, "-o")
@@ -219,38 +292,53 @@ class LinuxPlatform:
                 out = _run(args, timeout=15)
                 if out.returncode == 0:
                     png = out.stdout
-            elif shutil.which("import"):
+                    source = "grim"
+            if not png and self._wayland and self._kde and self._has_spectacle:
+                png = self._temp_shot(
+                    ["spectacle", "-b", "-n", "-f", "-o", "{tmp}"], timeout=20
+                )
+                if png:
+                    source = "spectacle"
+                    png = self._crop_png(png, display)
+            if not png and self._wayland and self._gnome and self._has_gnome_shot:
+                png = self._temp_shot(["gnome-screenshot", "-f", "{tmp}"])
+                if png:
+                    source = "gnome-screenshot"
+                    png = self._crop_png(png, display)
+            if not png and shutil.which("import"):
                 out = _run(["import", "-window", "root", "png:-"], timeout=15)
                 if out.returncode == 0:
                     png = out.stdout
-            elif shutil.which("scrot"):
-                tmp = "/tmp/scubadive-shot.png"
-                out = _run(["scrot", tmp], timeout=15)
-                if out.returncode == 0:
-                    try:
-                        png = open(tmp, "rb").read()
-                    finally:
-                        try:
-                            os.unlink(tmp)
-                        except OSError:
-                            pass
+            if not png and shutil.which("scrot"):
+                png = self._temp_shot(["scrot", "{tmp}"])
         return Screenshot(
             picture=pic,
             png=png,
             display_id=display_id or "main",
-            source="grim" if self._has_grim else "x11",
+            source=source,
         )
 
     # Input helpers
     def _ydo(self, *args: str) -> None:
         if self.dry_run or not self._has_ydotool:
             return
-        _run(["ydotool", *args])
+        out = _run(["ydotool", *args])
+        if out.returncode != 0:
+            detail = out.stderr.decode("utf-8", "replace").strip()[:200]
+            raise PlatformError(
+                f"ydotool {args[0]} failed ({detail or 'exit ' + str(out.returncode)}). "
+                "Is ydotoold running and is YDOTOOL_SOCKET set? See README: Linux setup."
+            )
 
     def _xdo(self, *args: str) -> None:
         if self.dry_run or not self._has_xdotool:
             return
-        _run(["xdotool", *args])
+        out = _run(["xdotool", *args])
+        if out.returncode != 0:
+            detail = out.stderr.decode("utf-8", "replace").strip()[:200]
+            raise PlatformError(
+                f"xdotool {args[0]} failed ({detail or 'exit ' + str(out.returncode)})."
+            )
 
     # Pointer
     def pointer(self) -> PointerState:

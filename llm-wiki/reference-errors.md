@@ -201,7 +201,9 @@ produce; tests assert many of them verbatim.
 
 ## `scubadive.platforms.linux`
 
-- L334: `key {key!r} is unavailable in the current keyboard layout. Use text for literal text.`
+- L328: `ydotool {args[0]} failed ({detail or 'exit ' + str(out.returncode)}). Is ydotoold running and is YDOTOOL_SOCKET set? See README: Linux setup.`
+- L339: `xdotool {args[0]} failed ({detail or 'exit ' + str(out.returncode)}).`
+- L422: `key {key!r} is unavailable in the current keyboard layout. Use text for literal text.`
 
 ## `scubadive.platforms.macos`
 

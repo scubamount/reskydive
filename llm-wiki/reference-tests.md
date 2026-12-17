@@ -2,7 +2,7 @@
 
 Generated inventory of test modules and test functions under
 `scubadive/tests/`. Run them with `python3 -m pytest scubadive/tests -q`.
-Total tests: **91**
+Total tests: **95**
 
 
 ## `scubadive/tests/test_cli_server.py` (9 tests)
@@ -87,7 +87,7 @@ Total tests: **91**
 - `test_openai_compatible_image_message`
 - `test_openai_compatible_http_error`
 
-## `scubadive/tests/test_platforms.py` (7 tests)
+## `scubadive/tests/test_platforms.py` (11 tests)
 
 - `test_get_platform_memory`
 - `test_detect_platform_override`
@@ -96,6 +96,10 @@ Total tests: **91**
 - `test_linux_platform_dry_run`
 - `test_wsl_platform_dry_run`
 - `test_windows_platform_dry_run`
+- `test_linux_kde_wayland_screenshot_uses_spectacle`
+- `test_crop_png_unchanged_without_imagemagick`
+- `test_crop_png_uses_geometry`
+- `test_linux_ydotool_failure_is_reported`
 
 ## `scubadive/tests/test_store_session.py` (13 tests)
 
