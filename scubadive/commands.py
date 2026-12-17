@@ -1092,7 +1092,7 @@ def parse_reply(
         try:
             cmd = parse_command(s)
             validate_command(cmd, picture)
-        except CommandError as exc:
+        except (CommandError, ValueError) as exc:
             return out, str(exc)
         out.append(cmd)
     return out, None

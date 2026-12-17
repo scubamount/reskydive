@@ -466,10 +466,10 @@ Source: `scubadive/session.py` (module docstring: The Scubadive session loop: mo
 
 - Line 42. One desktop-control conversation.
   - `__init__(self, model: ChatModel | ModelSpec | str | None=None, *, config: Optional[Config]=None, platform: Any=None, executor: Optional[DesktopExecutor]=None, store: Optional[TaskStore]=None, registry: Optional[ModelRegistry]=None, on_event: Optional[Callable[[SessionEvent], None]]=None, platform_name: Optional[str]=None, system_prompt_extra: str='')` (line 45)
-  - `picture(self) -> Picture` (line 105)
-  - `system_prompt(self) -> str` (line 111)
-  - `send(self, text: str, image: Optional[str]=None, *, max_steps: int=1) -> list[CommandResult]` (line 134): Submit user text, get a model reply, execute it, return results.
-  - `list_canvases(self) -> list[dict[str, Any]]` (line 231)
+  - `picture(self) -> Picture` (line 106)
+  - `system_prompt(self) -> str` (line 112)
+  - `send(self, text: str, image: Optional[str]=None, *, max_steps: int=1) -> list[CommandResult]` (line 142): Submit user text, get a model reply, execute it, return results.
+  - `list_canvases(self) -> list[dict[str, Any]]` (line 274)
 
 
 ## `scubadive.store`

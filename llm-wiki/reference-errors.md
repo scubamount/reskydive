@@ -222,7 +222,7 @@ produce; tests assert many of them verbatim.
 
 ## `scubadive.session`
 
-- L143: `Scubadive session closed.`
+- L151: `Scubadive session closed.`
 
 ## `scubadive.store`
 

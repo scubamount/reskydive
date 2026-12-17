@@ -1,5 +1,6 @@
 import pytest
 
+from scubadive.commands import parse_reply
 from scubadive.config import Config, ModelSpec
 from scubadive.geometry import Picture
 from scubadive.models import ChatMessage
@@ -180,6 +181,74 @@ def test_session_system_prompt_includes_notes():
     store.set_note(0, "preferences.md", "prefers short answers")
     session = Session(ScriptedModel([]), platform=platform, store=store)
     assert "prefers short answers" in session.system_prompt()
+
+
+def _echo_session(platform, replies, **config_kwargs):
+    spec = ModelSpec(
+        id="echo-test", provider="echo", extra={"replies": list(replies)}
+    )
+    session = Session(spec, config=Config(**config_kwargs), platform=platform)
+    assert session._spec_of_model().provider == "echo"
+    return session
+
+
+def test_parse_reply_catches_value_error():
+    commands, error = parse_reply("click left single 845,465call:desktop:click{...}")
+    assert commands == []
+    assert error
+
+
+def test_session_parse_error_retries_with_feedback():
+    platform = MemoryPlatform()
+    session = _echo_session(
+        platform, ["click left [single] [10,10]", "click 10,10"], history_turns=4
+    )
+    results = session.send("go", max_steps=3)
+    assert len(results) == 1
+    assert any(e[0] == "click" for e in platform.events)
+    assert any(
+        m.role == "user" and "could not be parsed" in m.content
+        for m in session.history
+    )
+
+
+def test_session_first_message_gets_screenshot():
+    class PngPlatform(MemoryPlatform):
+        def screenshot(self, display_id=""):
+            shot = super().screenshot(display_id)
+            shot.png = b"\x89PNG\r\n"
+            return shot
+
+    session = _echo_session(PngPlatform(), ["move 1,1"])
+    session.send("first task")
+    assert session.history[0].role == "user"
+    assert session.history[0].image is not None
+
+    session = _echo_session(MemoryPlatform(), ["move 1,1"])
+    session.send("first task")
+    assert session.history[0].image is None
+
+
+def test_session_feedback_in_next_user_message():
+    platform = MemoryPlatform()
+    session = _echo_session(platform, ["move 1,1", "move 2,2"], history_turns=4)
+    session.send("go", max_steps=2)
+    user_messages = [m for m in session.history if m.role == "user"]
+    assert len(user_messages) == 2
+    assert "-> ok" in user_messages[1].content
+
+
+def test_session_keeps_task_message_in_long_runs():
+    platform = MemoryPlatform()
+    task = "find the hidden button"
+    session = _echo_session(
+        platform,
+        ["move 1,1", "move 2,2", "move 3,3", "move 4,4"],
+        history_turns=1,
+    )
+    session.send(task, max_steps=4)
+    msgs = session._messages_for_model()
+    assert any(m.content == "Task: " + task for m in msgs)
 
 
 def test_config_from_dict_and_defaults():

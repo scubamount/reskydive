@@ -2,7 +2,7 @@
 
 Generated inventory of test modules and test functions under
 `scubadive/tests/`. Run them with `python3 -m pytest scubadive/tests -q`.
-Total tests: **91**
+Total tests: **96**
 
 
 ## `scubadive/tests/test_cli_server.py` (9 tests)
@@ -97,7 +97,7 @@ Total tests: **91**
 - `test_wsl_platform_dry_run`
 - `test_windows_platform_dry_run`
 
-## `scubadive/tests/test_store_session.py` (13 tests)
+## `scubadive/tests/test_store_session.py` (18 tests)
 
 - `test_task_store_lifecycle`
 - `test_task_store_notes_memory`
@@ -111,6 +111,11 @@ Total tests: **91**
 - `test_session_model_error`
 - `test_session_multi_step_and_hangup`
 - `test_session_system_prompt_includes_notes`
+- `test_parse_reply_catches_value_error`
+- `test_session_parse_error_retries_with_feedback`
+- `test_session_first_message_gets_screenshot`
+- `test_session_feedback_in_next_user_message`
+- `test_session_keeps_task_message_in_long_runs`
 - `test_config_from_dict_and_defaults`
 
 ## `scubadive/tests/test_wiki.py` (4 tests)

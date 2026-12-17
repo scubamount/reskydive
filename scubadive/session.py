@@ -67,6 +67,7 @@ class Session:
         self.history: list[ChatMessage] = []
         self.turn_index = 0
         self.stopped = False
+        self._task_index: Optional[int] = None
         self.system_prompt_extra = system_prompt_extra
 
         if isinstance(model, ChatModel) or (
@@ -127,7 +128,14 @@ class Session:
     def _messages_for_model(self) -> list[ChatMessage]:
         msgs = [ChatMessage(role="system", content=self.system_prompt())]
         keep = max(1, self.config.history_turns) * 2
-        msgs.extend(self.history[-keep:])
+        start = max(0, len(self.history) - keep)
+        task_index = self._task_index
+        if task_index is not None and 0 <= task_index < start:
+            task = self.history[task_index]
+            msgs.append(
+                ChatMessage(role="user", content="Task: " + task.content, image=None)
+            )
+        msgs.extend(self.history[start:])
         return msgs
 
     # Main loop
@@ -142,6 +150,13 @@ class Session:
         if self.stopped:
             raise SessionError("Scubadive session closed.")
         self._emit("input.text.append", text=text)
+        if image is None:
+            try:
+                shot = self.platform.screenshot()
+                image = shot.as_base64() if shot.png else None
+            except Exception:
+                image = None
+        self._task_index = len(self.history)
         self.history.append(ChatMessage(role="user", content=text, image=image))
         self.store.append_history("user_text", {"text": text})
 
@@ -173,20 +188,47 @@ class Session:
                 all_results.extend(results)
                 for result in results:
                     self._emit("computer.command.results", result=result.to_wire())
-                self._record_feedback(results)
+                feedback_lines = self._record_feedback(results)
                 if any(r.command.name == "hangup" and r.ok for r in results):
                     self.stopped = True
             else:
+                feedback_lines = []
                 self._emit("reply.no_commands", text=reply)
             if self.stopped:
                 break
+            if parse_error:
+                if step + 1 >= max_steps:
+                    break
+                shot = self.platform.screenshot()
+                self.history.append(
+                    ChatMessage(
+                        role="user",
+                        content="\n".join(
+                            feedback_lines
+                            + [
+                                f"Your previous reply could not be parsed: {parse_error}. "
+                                "The rest of the reply was skipped. Reply again using only "
+                                "the listed desktop commands, one per line, with no brackets "
+                                "or extra text."
+                            ]
+                        ),
+                        image=shot.as_base64() if shot.png else None,
+                    )
+                )
+                continue
             if step + 1 >= max_steps or not commands:
                 break
             shot = self.platform.screenshot()
+            content = "\n".join(
+                feedback_lines
+                + [
+                    "Result of the previous commands. Use this picture to decide what to do next."
+                ]
+            )
             self.history.append(
                 ChatMessage(
                     role="user",
-                    content="Result of the previous commands. Use this picture to decide what to do next.",
+                    content=content,
                     image=shot.as_base64() if shot.png else None,
                 )
             )
@@ -206,7 +248,7 @@ class Session:
         self._emit("model.reply", text=reply)
         return reply
 
-    def _record_feedback(self, results: list[CommandResult]) -> None:
+    def _record_feedback(self, results: list[CommandResult]) -> list[str]:
         lines = []
         for r in results:
             if r.error:
@@ -217,6 +259,7 @@ class Session:
             "command_result",
             {"results": [r.to_wire() for r in results], "feedback": "\n".join(lines)},
         )
+        return lines
 
     def _spec_of_model(self) -> ModelSpec:
         spec = getattr(self.model, "spec", None)
