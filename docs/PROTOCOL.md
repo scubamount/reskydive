@@ -1,7 +1,8 @@
 # Scubadive clean-room protocol contract
 
-This document describes the observable contract re-implemented by `scubadive/`
-from the findings in `../FINDINGS.md`.
+Section 1 documents the reference event vocabulary recovered from the original
+app. It is not a list of implemented HTTP features. Section 2 describes the
+command language. Sections 3 to 7 cover the current Python implementation.
 
 ## 1. Wire events ("Scubadive v1")
 
@@ -82,7 +83,8 @@ drag X1,Y1 X2,Y2 [left|right|middle] [SPEED]
 scroll scrollDY[,scrollDX]
 ```
 
-`scrollDY` / `scrollDX` are integer pixels. Mouse buttons cannot be held twice
+`scrollDY` / `scrollDX` are integer pixels. Zero on both axes sends no input.
+Mouse buttons cannot be held twice
 (`Mouse button is already held.`) and cannot be released when not held
 (`Mouse button is not held.`). A plain left click dismisses the annotation under
 the pointer (`Dismissed annotation.`).
@@ -98,7 +100,11 @@ hotkey KEY|SYMBOLIC
 symbolic SYMBOLIC
 ```
 
-Symbolic hotkeys: `spotlight`, `spotlight_window`, `next_input_source`,
+`hotkey ctrl+k` parses as a key press. Before sending the first key, the
+executor checks the whole chord for duplicates, held keys and unavailable
+keys. Text input support does not imply support for a key code. Native
+adapters reject symbolic hotkeys. The memory backend simulates these names:
+`spotlight`, `spotlight_window`, `next_input_source`,
 `previous_input_source`, `toggle_voice_over`, `focus_status_items`,
 `toggle_dock_autohide`, `character_viewer`, `application_windows`,
 `screenshot_region_to_clipboard`, `screenshot_region`, `screenshot_to_clipboard`,
@@ -112,7 +118,7 @@ Symbolic hotkeys: `spotlight`, `spotlight_window`, `next_input_source`,
 Errors: *" is already held. Use release before tapping it."*, *"Use release
 before a symbolic hotkey when keys or mouse buttons are held."*, *"Use release
 before text when any keys or modifiers are held."*, *"Symbolic hotkeys are
-disabled."*
+disabled on this platform."*
 
 ### Timing
 
@@ -137,6 +143,13 @@ screenshotRegion X1,Y1,X2,Y2
 screenshotRegionToClipboard X1,Y1,X2,Y2
 ```
 
+Native capture requires explicit permission. Full-display commands take no
+arguments. Regions use two corners in whole picture points. A fractional
+coordinate or extra argument invalidates the entire reply. The adapter receives
+origin, width and height. A missing crop or clipboard helper is an error, not
+permission to substitute the full display.
+The memory simulator reports `simulated: true` and no PNG bytes.
+
 ### Glass drawings
 
 ```
@@ -152,7 +165,8 @@ label   X,Y [COLOR] [style STYLE | size N] [font "NAME"] [emphasized] [id NAME] 
 * `COLOR`: name, `#RRGGBB`, or `#RRGGBBAA`.
 * `STYLE`: `largetitle`, `title1`, `title2`, `title3`, `headline`, `body`,
   `callout`, `subheadline`, `footnote`, `caption1`, `caption2`.
-* Sizes are picture pixels (same units as click coordinates).
+* Sizes and positions use picture points, like clicks. Scale PNG pixel
+  coordinates to the picture size before drawing.
 * `platter` corners must be nonempty (x2 > x1, y2 > y1); `rect` top-left to
   bottom-right; `circle`/`arc` radius > 0 and fully inside the picture; `line`
   endpoints must differ.
@@ -182,14 +196,29 @@ hangup | stop
 inspect
 ```
 
+Use an existing task ID, such as `2` or `task2`. The command updates the
+session store. A literal executor without a store returns an error.
+
 ## 3. Reply handling
 
-* An error stops processing the rest of the reply; all held keys, modifiers
-  and mouse buttons are released:
-  *"The rest of the affected reply was skipped. All held keys, modifiers, and
-  mouse buttons were released."*
-* Lines starting with `# ` and ``` fence lines are ignored.
-* A reply longer than 8192 bytes is rejected.
+* `parse_reply` returns a diagnostic prefix and the first error. `exec` and
+  `Session` reject the entire malformed batch. Blank or comment-only replies
+  also fail. Lines starting with `# ` or three backticks are ignored.
+* `exec` and `Session` enforce the smaller of `max_command_bytes` and
+  `max_reply_bytes` on the UTF-8 reply. The default effective limit is 8192 bytes.
+* An execution failure skips the rest of the batch. `stop` or `hangup` ends
+  dispatch immediately. The executor tries to release all holds on error,
+  stop and close. An unsuccessful release is an error, not a clean state.
+* A live model must propose one self-contained command for review. A pending
+  confirmation blocks it. Existing holds allow only `release` or `hangup`.
+  The literal `exec --live` path has no second prompt. `run --vision` sends a
+  full display before each decision, independently of permission to send input.
+* `--record` writes ordered JSONL rows with `v`, `target`, `action`, `decision`,
+  `effect`, `evidence` and `reason`. An app observer, not the model or a zero
+  exit code, supplies `observed` or `mismatch`. Replay reads the summary only.
+* `failed` with `reason=interrupted` marks an attempted command. It may have
+  reached the application. Check the target before retrying. An automatic
+  release that fails on exit adds a `release` row with `reason=cleanup_error`.
 
 ## 4. Models (user supplied)
 
@@ -202,7 +231,13 @@ inspect
 | `script` | In-process Python callable |
 | `echo` | Offline deterministic replies (testing) |
 
-The `echo` model is the default when no models are configured.
+With no configured model, the CLI requires explicit `run --model echo` for
+the offline demo. The HTTP server needs a configured default. OpenAI-compatible
+endpoints receive PNG data URLs. Command models get base64 PNG in the current
+user message's `image` field. Without vision, sessions do not capture frames.
+Observations must be non-interlaced PNGs. For indexed images, each packed row
+can contain up to 1 MiB of pixel data. After reversing the row filter, every
+pixel must refer to an entry in the image palette.
 
 ## 5. Local task store (`scubadive.store.TaskStore`)
 
@@ -217,25 +252,34 @@ States: `active`, `queued`, `done`. History item ids are
 
 ## 6. HTTP engine (`scubadive.server`)
 
+The engine accepts loopback connections only. It uses in-memory sessions and
+simulated input. It has no authentication. Keep it on a trusted host. The
+configured provider can still contact a server or invoke a trusted executable.
+A client cannot enable capture, change the provider or grant input permissions.
+
 | Method | Path | Body / response |
 | --- | --- | --- |
 | GET | `/health` | `{"ok": true, "platform": "..."}` |
 | GET | `/v1/models` | `{"models": [...], "default": "..."}` |
-| POST | `/v1/session` | `-> {"id": "..."}` |
-| POST | `/v1/session/<id>/input` | `{"text": "...", "max_steps": 1}` -> `{"results": [...]}` |
+| POST | `/v1/session` | `{}` -> `{"id": "..."}` |
+| POST | `/v1/session/<id>/input` | `{"text": "...", "max_steps": 1}` -> `{"ok": true, "results": [...], "record": [...]}` |
 | GET | `/v1/session/<id>/events` | drain `{"events": [...]}` |
 | DELETE | `/v1/session/<id>` | close session |
 
+Use JSON objects of at most 65,536 bytes. `text` must be nonblank and
+`max_steps` is an optional integer from 1 to 32. A malformed request returns
+400. Unknown sessions return 404. A stopped session or invalid observation
+returns 409.
+An empty, invalid or failed turn returns 422 with `ok: false`, `error`,
+`results` and `record`. A provider failure can return 502. Both 409 and 502
+include the current request's `record`. Check it before retrying: an earlier
+step may have taken effect. A missing default model returns 503 at session
+creation. HTTP 200 does not certify task completion.
+`events` drains the queue on each read. It and `results` can contain raw text.
+
 ## 7. Platforms
 
-`scubadive.platforms.get_platform(name)`:
-
-* `macos` – Quartz/PyObjC when present, otherwise screencapture/osascript/pbcopy.
-* `linux` – ydotool/grim for Wayland (Omarchy/Hyprland), xdotool/X11 fallback.
-* `wsl` – PowerShell + User32 interop (System.Drawing screenshots, SetCursorPos,
-  mouse_event, keybd_event).
-* `windows` – same User32 interop as WSL, native Windows capability profile.
-* `memory` – deterministic in-memory platform for tests and offline demos.
-
-`detect_platform()` uses `SCUBADIVE_PLATFORM`, then `sys.platform` and WSL
-detection (`WSL_DISTRO_NAME` or "microsoft" in `/proc/version`).
+`get_platform(name)` provides `macos`, `linux`, `windows`, `wsl` or `memory`.
+`detect_platform()` considers `SCUBADIVE_PLATFORM`, the OS and WSL markers.
+Selection is not a permissions check. `Session` and the CLI default to memory
+input regardless of host detection. See the [platform guide](../llm-wiki/platforms.md).

@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Platforms | Scubadive wiki</title>
+  <title>Platforms and evidence | Scubadive wiki</title>
   <meta name="description" content="Platform backends, capabilities, and platform dependencies.">
   <link rel="canonical" href="https://scubamount.github.io/scubadive/wiki/platforms.html">
-  <meta property="og:title" content="Platforms | Scubadive wiki">
+  <meta property="og:title" content="Platforms and evidence | Scubadive wiki">
   <meta property="og:description" content="Platform backends, capabilities, and platform dependencies.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://scubamount.github.io/scubadive/wiki/platforms.html">
@@ -14,15 +14,22 @@
   <meta property="og:image" content="https://scubamount.github.io/scubadive/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Scubadive social card: a clean-room desktop computer-use agent, with a command bench open on the report.">
+  <meta property="og:image:alt" content="Give your AI a desktop. Scubadive highlights Export in an illustrated report editor.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Platforms | Scubadive wiki">
+  <meta name="twitter:title" content="Platforms and evidence | Scubadive wiki">
   <meta name="twitter:description" content="Platform backends, capabilities, and platform dependencies.">
   <meta name="twitter:image" content="https://scubamount.github.io/scubadive/assets/og-card.png">
-  <meta name="twitter:image:alt" content="Scubadive social card: a clean-room desktop computer-use agent, with a command bench open on the report.">
+  <meta name="twitter:image:alt" content="Give your AI a desktop. Scubadive highlights Export in an illustrated report editor.">
   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
   <link rel="preload" href="../assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../assets/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try {
+      const pref = localStorage.getItem("scubadive-theme");
+      if (pref === "night" || (!pref && matchMedia("(prefers-color-scheme: dark)").matches))
+        document.documentElement.dataset.theme = "night";
+    } catch { /* The theme switch also works without storage. */ }
+  </script>
   <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body class="">
@@ -32,10 +39,10 @@
   <div class="container">
     <a class="wordmark" href="../index.html" aria-label="Scubadive home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M4 10V4h6M22 4h6v6M28 22v6h-6M10 28H4v-6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8v16M8 16h16" stroke="currentColor" stroke-width="1.2" opacity=".5"/><rect x="12.5" y="12.5" width="7" height="7" fill="#FF6B45"/></svg><span>Scubadive</span></a>
     <nav class="primary-nav" aria-label="Primary">
+      <a href="../index.html#run">Run</a>
       <a href="../index.html#language">Language</a>
       <a href="../index.html#inside">Inside</a>
       <a href="../index.html#evidence">Evidence</a>
-      <a href="../index.html#run">Run</a>
       <a href="../index.html#wiki">Wiki</a>
       <a href="https://github.com/scubamount/scubadive" target="_blank" rel="noopener">GitHub</a>
     </nav>
@@ -44,60 +51,26 @@
 </header>
 <main id="main">
 <div class="container wiki-layout">
-  <nav class="wiki-sidebar" aria-label="Documentation"><h2>Guides</h2><ul><li><a href="overview.html">overview<span class="page-desc">What the project is, how it is laid out, and how to run it.</span></a></li><li><a href="agent-guide.html">agent-guide<span class="page-desc">How an LLM/agent should read this wiki and use the package.</span></a></li><li><a href="architecture.html">architecture<span class="page-desc">Module map, data flow, and the session loop.</span></a></li><li><a href="command-language.html">command-language<span class="page-desc">The line-based desktop command language and its semantics.</span></a></li></ul><h2>Topics</h2><ul><li><a href="models.html">models<span class="page-desc">User-supplied model providers and how to configure or add one.</span></a></li><li><a href="platforms.html" aria-current="page">platforms<span class="page-desc">Platform backends, capabilities, and platform dependencies.</span></a></li><li><a href="recipes.html">recipes<span class="page-desc">Copy-paste usage recipes for CLI, Python, HTTP, and models.</span></a></li><li><a href="glossary.html">glossary<span class="page-desc">Terms used across the codebase and findings.</span></a></li></ul><h2>Reference</h2><ul><li><a href="reference-cli.html">reference-cli<span class="page-desc">Auto-generated CLI command and option reference (from scubadive.cli).</span></a></li><li><a href="reference-config.html">reference-config<span class="page-desc">Auto-generated Config / ModelSpec fields and defaults.</span></a></li><li><a href="reference-events.html">reference-events<span class="page-desc">Auto-generated Scubadive v1 event vocabulary and limits.</span></a></li><li><a href="reference-errors.html">reference-errors<span class="page-desc">Auto-generated user-facing error strings with source locations.</span></a></li><li><a href="reference-schema.html">reference-schema<span class="page-desc">Auto-generated SQLite schema and TaskRecord fields.</span></a></li><li><a href="reference-tests.html">reference-tests<span class="page-desc">Auto-generated test inventory grouped by test module.</span></a></li><li><a href="reference-symbols.html">reference-symbols<span class="page-desc">Auto-generated module, class, and function index with docstrings.</span></a></li></ul><h2>Documents</h2><ul><li><a href="../docs/protocol.html">Protocol contract<span class="page-desc">docs/PROTOCOL.md</span></a></li><li><a href="../docs/architecture.html">Architecture<span class="page-desc">docs/ARCHITECTURE.md</span></a></li><li><a href="../findings.html">Reverse-engineering findings<span class="page-desc">FINDINGS.md</span></a></li></ul><h2>Site</h2><ul><li><a href="../index.html">Home<span class="page-desc">Overview, bench, and source facts</span></a></li></ul></nav>
+  <nav class="wiki-sidebar" aria-label="Documentation"><h2>Guides</h2><ul><li><a href="overview.html">overview<span class="page-desc">What the project is, how it is laid out, and how to run it.</span></a></li><li><a href="agent-guide.html">agent-guide<span class="page-desc">How an LLM/agent should read this wiki and use the package.</span></a></li><li><a href="architecture.html">architecture<span class="page-desc">Module map, data flow, and the session loop.</span></a></li><li><a href="command-language.html">command-language<span class="page-desc">The line-based desktop command language and its semantics.</span></a></li></ul><h2>Topics</h2><ul><li><a href="models.html">models<span class="page-desc">User-supplied model providers and how to configure or add one.</span></a></li><li><a href="platforms.html" aria-current="page">platforms<span class="page-desc">Platform backends, capabilities, and platform dependencies.</span></a></li><li><a href="recipes.html">recipes<span class="page-desc">Copy-paste usage recipes for CLI, Python, HTTP, and models.</span></a></li><li><a href="glossary.html">glossary<span class="page-desc">Terms used across the codebase and findings.</span></a></li></ul><h2>Reference</h2><ul><li><a href="reference-cli.html">reference-cli<span class="page-desc">Auto-generated CLI command and option reference (from scubadive.cli).</span></a></li><li><a href="reference-config.html">reference-config<span class="page-desc">Auto-generated Config / ModelSpec fields and defaults.</span></a></li><li><a href="reference-events.html">reference-events<span class="page-desc">Auto-generated Scubadive v1 event vocabulary and limits.</span></a></li><li><a href="reference-errors.html">reference-errors<span class="page-desc">Auto-generated user-facing error strings with source locations.</span></a></li><li><a href="reference-schema.html">reference-schema<span class="page-desc">Auto-generated SQLite schema and TaskRecord fields.</span></a></li><li><a href="reference-tests.html">reference-tests<span class="page-desc">Auto-generated test inventory grouped by test module.</span></a></li><li><a href="reference-symbols.html">reference-symbols<span class="page-desc">Auto-generated module, class, and function index with docstrings.</span></a></li></ul><h2>Documents</h2><ul><li><a href="../docs/protocol.html">Protocol contract<span class="page-desc">docs/PROTOCOL.md</span></a></li><li><a href="../docs/architecture.html">Architecture<span class="page-desc">docs/ARCHITECTURE.md</span></a></li><li><a href="../findings.html">Reverse-engineering findings<span class="page-desc">FINDINGS.md</span></a></li></ul><h2>Site</h2><ul><li><a href="../index.html">Home<span class="page-desc">Overview, desktop demos, and source facts</span></a></li></ul></nav>
   <article class="wiki-article">
     <p class="wiki-back"><a href="../index.html#wiki">Back to the wiki index</a></p>
-    <h1 id="platforms">Platforms</h1>
-<p><code>scubadive/platforms/</code> defines one <code>Platform</code> protocol (<code>base.py</code>) and five backends. Selection: explicit <code>--platform</code> / <code>Config.platform</code> / <code>SCUBADIVE_PLATFORM</code>, else <code>detect_platform()</code>.</p>
-<h2 id="detection-platforms-init-py">Detection (<code>platforms/__init__.py</code>)</h2>
-<pre><code>SCUBADIVE_PLATFORM env  -&gt; that name
-sys.platform darwin   -&gt; macos
-sys.platform win*     -&gt; windows
-WSL_DISTRO_NAME env or &quot;microsoft&quot; in /proc/version -&gt; wsl
-sys.platform linux    -&gt; linux
-otherwise             -&gt; memory</code></pre>
-<p><code>get_platform(name, **kwargs)</code>: aliases <code>mock</code>/<code>test</code> -&gt; <code>memory</code>, <code>win</code>/<code>win32</code> -&gt; <code>windows</code>; unknown raises <code>ValueError("unknown platform ...")</code>. All backends accept <code>dry_run=True</code> (records actions instead of executing OS calls) and expose <code>displays()</code>, <code>picture()</code>, <code>screenshot()</code>, <code>pointer()</code>.</p>
-<h2 id="capabilities">Capabilities</h2>
-<p><code>PlatformCapabilities(name, symbolic_hotkeys, confirm, local_mac, ink, drawings, screenshots, key_names, can_key_text)</code>.</p>
-<div class="table-scroll"><table><thead><tr><th>Backend</th><th>symbolic_hotkeys</th><th>confirm</th><th>local_mac</th><th>can_key_text</th><th>Notes</th></tr></thead><tbody><tr><td><code>macos</code></td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>Quartz via PyObjC if installed; else screencapture/osascript/pbcopy</td></tr><tr><td><code>linux</code></td><td>no</td><td>yes</td><td>no</td><td>yes</td><td>ydotool/grim (Wayland/Omarchy/Hyprland), xdotool/import/scrot (X11)</td></tr><tr><td><code>wsl</code></td><td>no</td><td>yes</td><td>no</td><td>yes</td><td>PowerShell + User32 interop</td></tr><tr><td><code>windows</code></td><td>no</td><td>yes</td><td>no</td><td>yes</td><td>Same interop as WSL, distinct capability name</td></tr><tr><td><code>memory</code></td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>Virtual pointer/keys/clipboard; records <code>events</code></td></tr></tbody></table></div>
-<p><code>local_mac</code> drives <code>confirm</code> (<code>The confirm command requires the local Mac.</code>); <code>symbolic_hotkeys</code> drives <code>hotkey</code>/<code>symbolic</code>; <code>can_key_text=False</code> blocks <code>text</code>; <code>key_names</code> restricts accepted keys when not <code>can_key_text</code>.</p>
-<h2 id="platform-protocol">Platform protocol</h2>
-<pre><code class="language-python">class Platform(Protocol):
-    name: str
-    capabilities: PlatformCapabilities
-    def displays(self) -&gt; list[DisplayInfo]
-    def picture(self, display_id=&quot;&quot;) -&gt; Picture
-    def screenshot(self, display_id=&quot;&quot;) -&gt; Screenshot
-    def pointer(self) -&gt; PointerState
-    def move_to(self, x, y, duration_ms=0.0) -&gt; None
-    def click(self, button=&quot;left&quot;, count=1) -&gt; None
-    def mouse_down(self, button=&quot;left&quot;) -&gt; None
-    def mouse_up(self, button=&quot;left&quot;) -&gt; None
-    def scroll(self, dy, dx=0) -&gt; None
-    def key_down(self, key, modifiers=None) -&gt; None
-    def key_up(self, key, modifiers=None) -&gt; None
-    def type_text(self, text) -&gt; None
-    def symbolic_hotkey(self, name) -&gt; None
-    def set_clipboard(self, text) -&gt; None
-    def sleep_ms(self, ms) -&gt; None</code></pre>
-<p>Supporting types: <code>DisplayInfo(id, x, y, width, height, primary, name)</code> with <code>picture()</code>; <code>Screenshot(picture, png, display_id, source)</code> with <code>as_base64()</code>; <code>PointerState(x, y, display_id)</code>.</p>
-<h2 id="backend-notes">Backend notes</h2>
-<h3 id="macos-platforms-macos-py">macOS (<code>platforms/macos.py</code>)</h3>
-<ul><li>Uses <code>Quartz</code> when importable; otherwise shell fallbacks.</li><li><code>displays()</code>: <code>CGGetActiveDisplayList</code> or <code>system_profiler -json</code> fallback to 1920x1080.</li><li>Screenshot: <code>screencapture -x -t png</code>.</li><li>Input: <code>CGEvent</code> move/click/scroll/key, unicode keyboard events or osascript for <code>type_text</code>, <code>pbcopy</code> for clipboard, <code>set_clipboard_image</code> available.</li><li>Symbolic hotkeys map to synthetic Carbon key events.</li><li>Key maps: <code>KEY_CODES</code> (ANSI virtual keys), <code>MODIFIER_FLAGS</code>, <code>SYMBOLIC_HOTKEY_CODES</code>.</li></ul>
-<h3 id="linux-omarchy-platforms-linux-py">Linux / Omarchy (<code>platforms/linux.py</code>)</h3>
-<ul><li>Displays: <code>hyprctl monitors -j</code> on Hyprland; <code>xrandr</code> on X11; fallback.</li><li>Screenshots: <code>grim</code> (Wayland) / <code>import</code> / <code>scrot</code>.</li><li>Input: <code>ydotool</code> (keycodes in <code>KEY_CODES_YDOTOOL</code>, modifiers <code>MODIFIER_CODES</code>) or <code>xdotool</code>.</li><li><code>symbolic_hotkey</code> maps a subset (<code>spotlight</code>, <code>show_desktop</code>, <code>space_left</code>, <code>space_right</code>, ...) to key combos.</li><li>Clipboard: <code>wl-copy</code> / <code>xclip</code> / <code>xsel</code>.</li><li>Headless/CI mode records actions if tools are missing.</li></ul>
-<h3 id="wsl-platforms-wsl-py-and-windows-platforms-windows-py">WSL (<code>platforms/wsl.py</code>) and Windows (<code>platforms/windows.py</code>)</h3>
-<ul><li>PowerShell scripts import <code>user32.dll</code> and System.Drawing: virtual screen metrics, base64 PNG screenshot, <code>GetCursorPos</code>/<code>SetCursorPos</code>, <code>mouse_event</code> (wheel flag 0x0800), <code>keybd_event</code>, <code>Set-Clipboard</code>.</li><li><code>VK_CODES</code> maps key names; <code>CHAR_VK</code> handles punctuation for text.</li><li><code>WindowsPlatform</code> subclasses <code>WSLPlatform</code> with <code>name="windows"</code> and the Windows capability profile (same <code>confirm=True</code>, no local Mac).</li><li>Dry-run/fallback records actions when <code>powershell.exe</code> is absent.</li></ul>
-<h3 id="memory-platforms-base-py">Memory (<code>platforms/base.py</code>)</h3>
-<p><code>MemoryPlatform(width=1920, height=1080, dry_run=False)</code> keeps a virtual pointer, held buttons/keys, clipboard, and an <code>events</code> list of tuples (<code>("move", x, y, duration_ms)</code>, <code>("click", button, count, x, y)</code>, <code>("key_down", key, modifiers)</code>, <code>("type_text", text)</code>, ...). Used by tests, offline demos, and <code>--platform memory</code>.</p>
-<h2 id="testing-platforms">Testing platforms</h2>
-<p><code>python3 -m scubadive platforms</code> lists all five backends with display counts and capability flags and marks the detected one with <code>*</code>. Tests (<code>scubadive/tests/test_platforms.py</code>) exercise each backend in dry-run mode.</p>
+    <h1 id="platforms-and-evidence">Platforms and evidence</h1>
+<p><code>python3 -m scubadive platforms</code> lists adapters. The star marks the selected platform. It does not test a display, send input or ask for permissions. <code>exec</code>, <code>run</code> and <code>Session</code> default to memory input even on a machine with native helpers installed. Check <a href="recipes.html">permissions and migration</a> first.</p>
+<h2 id="what-is-tested">What is tested</h2>
+<div class="table-scroll"><table><thead><tr><th>Target</th><th>Check</th><th>What that check cannot prove</th></tr></thead><tbody><tr><td>Memory</td><td>Two-click <a href="https://github.com/scubamount/scubadive/blob/main/tools/smoke_install.py" target="_blank" rel="noopener">installed-wheel test</a> and <a href="https://github.com/scubamount/scubadive/blob/main/scubadive/tests/test_records.py" target="_blank" rel="noopener">record tests</a></td><td>Native input, visible effects or model understanding</td></tr><tr><td>Linux X11</td><td><a href="https://github.com/scubamount/scubadive/blob/main/tools/smoke_x11.py" target="_blank" rel="noopener">Private X server fixture</a>: Tk field, button callback, decoded capture and crop pixels, missing helpers</td><td>Wayland, another display server or a physical desktop</td></tr><tr><td>Linux Wayland</td><td><a href="https://github.com/scubamount/scubadive/blob/main/scubadive/tests/test_native_adapters.py" target="_blank" rel="noopener">Adapter tests</a> with controlled helpers</td><td>Compositor access, real shortcut delivery or capture permissions</td></tr><tr><td>macOS</td><td>Adapter tests and package installation are separate from live use</td><td>Accessibility and Screen Recording permissions, real input or Retina mapping</td></tr><tr><td>Windows</td><td>Adapter tests and a Windows packaging job</td><td>Which window receives input, Unicode delivery or real monitor geometry</td></tr><tr><td>WSL</td><td>Tests of the shared Windows bridge</td><td>A real WSL process changing a Windows application</td></tr></tbody></table></div>
+<p>The <a href="https://github.com/scubamount/scubadive/blob/main/.github/workflows/ci.yml" target="_blank" rel="noopener">CI definition</a> describes checks, not their results. Look up the <a href="https://github.com/scubamount/scubadive/actions/workflows/ci.yml" target="_blank" rel="noopener">run for the revision</a> before relying on a row. Only the Linux X11 fixture is designed to operate a real test window. Native macOS, Windows, WSL and Wayland remain unverified. A skipped or unavailable job gives no evidence. Require a passing matrix on the exact commit before tagging a preview. Never run untrusted PR code on a personal desktop to fill a missing row.</p>
+<h2 id="choosing-an-adapter">Choosing an adapter</h2>
+<p>For an explicit native operation, the CLI uses <code>--platform</code>, then the config <code>platform</code>, then detection. <code>detect_platform()</code> checks <code>SCUBADIVE_PLATFORM</code> before using the OS and WSL markers. A library call to <code>get_platform(name)</code> selects an adapter directly. With <code>dry_run=True</code>, session records retain the adapter name but mark successful actions <code>simulated</code>. The session does not call the app observer. A dry run cannot prove helper or permission availability.</p>
+<div class="table-scroll"><table><thead><tr><th>Adapter</th><th>Native requirements and limits</th></tr></thead><tbody><tr><td><code>linux</code> on X11</td><td>An X display, <code>xdotool</code> for input, <code>xrandr</code> or <code>xdotool</code> for geometry, ImageMagick <code>import</code> or <code>scrot</code> for capture. Installing <code>grim</code> does not make it an X11 capture tool.</td></tr><tr><td><code>linux</code> on Wayland</td><td>Hyprland geometry and pointer access through <code>hyprctl</code>. <code>ydotool</code> requires its input service. Text needs <code>wtype</code>, capture needs <code>grim</code>. Wheel scrolling is unavailable.</td></tr><tr><td><code>macos</code></td><td>PyObjC Quartz for geometry and input, <code>screencapture</code> for PNGs, AppKit for image clipboard. The OS can deny input or capture.</td></tr><tr><td><code>windows</code></td><td>Windows PowerShell or PowerShell Core, User32 and System.Drawing. No image clipboard operation.</td></tr><tr><td><code>wsl</code></td><td>Windows executable interop and an interactive Windows session. The target is Windows, not a Linux window. No image clipboard operation.</td></tr><tr><td><code>memory</code></td><td>Virtual pointer, key and mouse state and an event list. No desktop pixels.</td></tr></tbody></table></div>
+<p>The <code>PlatformCapabilities</code> flags are operation hints. A present executable can still fail. Native adapters reject unsupported symbolic hotkeys. Capture commands use picture points, which can differ from the pixel dimensions of a PNG. A requested region must be inside the picture and have positive area.</p>
+<h2 id="how-to-qualify-another-desktop">How to qualify another desktop</h2>
+<p>Use a dedicated session and an installed wheel. Record the commit, OS, interpreter, display scale and adapter. Read back the exact typed text and button callback from a disposable app. Decode the full image and crop, check marker pixels and repeat with the helper missing or permission denied. For WSL, read the result in the Windows app. A successful Python return or a screenshot of an unrelated window is insufficient.</p>
   </article>
 </div></main>
 
 <footer class="site-footer">
   <div class="container">
-    <p>Scubadive, a clean-room desktop computer-use agent. MIT licensed. Built from this repository by <code>tools/build_site.py</code>.</p>
+    <p>Scubadive is a clean-room Python desktop agent. MIT licensed.</p>
     <nav aria-label="Footer">
       <a href="https://github.com/scubamount/scubadive" target="_blank" rel="noopener">Repository</a>
       <a href="../docs/protocol.html">Protocol</a>

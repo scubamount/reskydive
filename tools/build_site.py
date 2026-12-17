@@ -2,8 +2,8 @@
 """Build the project site under site/dist from the repository.
 
 Everything shown on the site is read from the repository: module inventory and
-line counts from scubadive/, limits and events from the package, command-bench
-snapshots from the real parser and executor on MemoryPlatform, and wiki pages
+line counts from scubadive/, limits and events from the package, desktop walkthroughs
+from scripted commands on MemoryPlatform and an illustrated editor, and wiki pages
 from llm-wiki/. Deterministic output: no timestamps, sorted where needed.
 """
 
@@ -19,6 +19,18 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from scubadive import commands as cmd_mod
+from scubadive.commands import parse_reply
+from scubadive.config import Config
+from scubadive.drawings import MAX_CANVASES
+from scubadive.executor import DesktopExecutor
+from scubadive.geometry import SPEED_PRESETS
+from scubadive.platforms.base import MemoryPlatform
+from scubadive.protocol import CLIENT_EVENTS, MAX_EVENT_BYTES, SERVER_EVENTS
+from scubadive.records import receipt
+
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 ASSETS = SITE / "assets"
@@ -28,18 +40,7 @@ REPO_URL = "https://github.com/scubamount/scubadive"
 BLOB_URL = REPO_URL + "/blob/main/"
 SITE_URL = "https://scubamount.github.io/scubadive/"
 OG_IMAGE_URL = SITE_URL + "assets/og-card.png"
-OG_IMAGE_ALT = "Scubadive social card: a clean-room desktop computer-use agent, with a command bench open on the report."
-
-sys.path.insert(0, str(ROOT))
-
-from scubadive import commands as cmd_mod  # noqa: E402
-from scubadive.platforms import get_platform  # noqa: E402
-from scubadive.commands import parse_reply  # noqa: E402
-from scubadive.drawings import MAX_CANVASES  # noqa: E402
-from scubadive.executor import DesktopExecutor  # noqa: E402
-from scubadive.geometry import Picture, SPEED_PRESETS  # noqa: E402
-from scubadive.platforms.base import MemoryPlatform  # noqa: E402
-from scubadive.protocol import CLIENT_EVENTS, MAX_EVENT_BYTES, SERVER_EVENTS  # noqa: E402
+OG_IMAGE_ALT = "Give your AI a desktop. Scubadive highlights Export in an illustrated report editor."
 
 ROLE_OVERRIDES = {
     "scubadive/__init__.py": "Public exports and package version",
@@ -54,12 +55,12 @@ ROLE_OVERRIDES = {
     "scubadive/prompts.py": "System prompt carrying the command-language contract",
     "scubadive/protocol.py": "Scubadive v1 event tuples, 65,536-byte frames, decoder",
     "scubadive/server.py": "Threaded HTTP engine over Session",
-    "scubadive/session.py": "Model to commands to executor loop with picture feedback",
+    "scubadive/session.py": "Model replies, command execution and optional vision",
     "scubadive/store.py": "SQLite task store with locked public methods",
     "scubadive/codec.py": "PCM/Opus checks, Annex B parsing, frame-token estimate",
     "scubadive/platforms/__init__.py": "Platform detection and factory",
     "scubadive/platforms/base.py": "Platform protocol, capabilities, MemoryPlatform",
-    "scubadive/platforms/macos.py": "Quartz events with screencapture and osascript fallbacks",
+    "scubadive/platforms/macos.py": "Quartz input, screencapture PNGs and AppKit image clipboard",
     "scubadive/platforms/linux.py": "ydotool and grim on Wayland, xdotool on X11",
     "scubadive/platforms/wsl.py": "PowerShell and User32 interop",
     "scubadive/platforms/windows.py": "Windows capability profile over the WSL backend",
@@ -69,7 +70,7 @@ GRAMMAR = [
     (
         "pointer",
         "Pointer",
-        "Coordinates are picture points from the current screenshot. Relative moves require an explicit sign.",
+        "Coordinates use picture points, including in rehearsal. Relative moves require an explicit sign.",
         [
             (
                 "move X,Y [SPEED]",
@@ -107,18 +108,18 @@ GRAMMAR = [
                 "Clear every held key, modifier, and mouse button; takes no arguments",
             ),
             ("text TEXT", "Type literal text; requires no held keys or modifiers"),
-            ("hotkey KEY|SYMBOLIC", "Key combo or Carbon symbolic hotkey"),
+            ("hotkey KEY|SYMBOLIC", "Key combo. Native adapters reject symbolic hotkeys."),
             ("symbolic SYMBOLIC", "Requires symbolic hotkey support on the platform"),
         ],
     ),
     (
         "drawings",
         "Drawings",
-        "Glass annotation nodes drawn on the desktop or an attached canvas. Colors accept names, #RRGGBB, or #RRGGBBAA.",
+        "Annotations live in Scubadive, not in an OS overlay. Colors accept names, #RRGGBB, or #RRGGBBAA.",
         [
             (
                 "platter X1,Y1,X2,Y2 [tint COLOR] [radius N] [id NAME]",
-                "Translucent glass annotation in picture pixels",
+                "Translucent annotation in picture points",
             ),
             (
                 "rect X1,Y1,X2,Y2 [COLOR] [fill COLOR] [stroke COLOR] [width N] [id NAME]",
@@ -195,11 +196,11 @@ GRAMMAR = [
         "Screenshots, canvas listing, task state, and session control.",
         [
             ("screenshot", "Capture the display"),
-            ("screenshotToClipboard", "Capture the display to the clipboard"),
+            ("screenshotToClipboard", "Requires an adapter with image clipboard support"),
             ("screenshotRegion X1,Y1,X2,Y2", "Capture a region"),
             (
                 "screenshotRegionToClipboard X1,Y1,X2,Y2",
-                "Capture a region to the clipboard",
+                "Requires an adapter with image clipboard support",
             ),
             ("canvas.list", "List up to 32 attached canvases"),
             ("task activate|dismiss|finish TASK_ID [reason]", "Update task state"),
@@ -246,27 +247,9 @@ def module_inventory() -> tuple[list[dict[str, Any]], int, int]:
 
 
 def evidence_facts() -> tuple[int, str]:
-    files = sorted((ROOT / "rea-evidence").iterdir())
-    size = sum(p.stat().st_size for p in files if p.is_file())
-    return len(files), f"{size / (1024 * 1024):.0f} MB"
-
-
-def platform_rows() -> list[dict[str, Any]]:
-    rows = []
-    for name in ("macos", "linux", "wsl", "windows", "memory"):
-        p = get_platform(name, dry_run=True)
-        caps = p.capabilities
-        rows.append(
-            {
-                "name": name,
-                "symbolic_hotkeys": caps.symbolic_hotkeys,
-                "confirm": caps.confirm,
-                "local_mac": caps.local_mac,
-                "screenshots": caps.screenshots,
-                "can_key_text": caps.can_key_text,
-            }
-        )
-    return rows
+    files = [p for p in (ROOT / "rea-evidence").rglob("*") if p.is_file()]
+    size = sum(p.stat().st_size for p in files)
+    return len(files), f"{size / (1024 * 1024):.1f} MiB"
 
 
 def parse_python_requirement() -> str:
@@ -275,149 +258,84 @@ def parse_python_requirement() -> str:
     return m.group(1).lstrip(">=") if m else "3.11+"
 
 
-# Command bench from the real parser and executor
-
+# The script drives MemoryPlatform. The editor and its folder exist only in this demo.
+EXPORT = ("export", "Open File and highlight Export.", "click 92,60")
+PDF = ("pdf", "Choose PDF as the export format.", "click 126,165\nclick 296,165")
+NAME = ("name", "Name the file Reef survey.pdf.", "text Reef survey")
+FOLDER = "click 552,73"
 BENCH_SCENARIOS = [
-    {
-        "id": "annotate",
-        "title": "Annotate",
-        "blurb": "Glass drawings land in picture pixels. A plain left click dismisses the annotation under the pointer instead of reaching the OS.",
-        "text": "\n".join(
-            [
-                "# Highlight the report, then click the target",
-                "move 480,300 balanced",
-                "platter 340,230,620,330 tint #FFFFFF2E radius 18 id note",
-                "label 364,252 white style headline : Open the report",
-                "line 680,286,734,286 white width 2",
-                "circle 760,286,26 red",
-                "click 760,286",
-            ]
-        ),
-    },
-    {
-        "id": "ink",
-        "title": "Ink",
-        "blurb": "Pen strokes and text ink live on a separate layer per canvas. Strokes accumulate until the eraser, clearAnnotations, or selection cut removes them.",
-        "text": "\n".join(
-            [
-                "# Draw a stroke and place a text label",
-                "move 280,220 fast",
-                "pen2 red @6 down 300,250",
-                "pen2 move 340,285 380,258",
-                "pen2 up 420,240",
-                "text1 white 432,262: Ship it",
-            ]
-        ),
-    },
-    {
-        "id": "holds",
-        "title": "Holds",
-        "blurb": "Holds persist across commands. A duplicate hold errors, release_all fires, and the rest of the reply is skipped.",
-        "text": "\n".join(
-            [
-                "# Holds persist until release",
-                "move 120,140 fast",
-                "hold shift",
-                "press tab",
-                "hold shift",
-                "release",
-            ]
-        ),
-    },
+    ("automation", "Automation", "Export this report as a PDF and save it to Documents.", [
+        ("file", "Find the File menu in the report editor.", "move 92,60"),
+        EXPORT, PDF, NAME,
+        ("saved", "Save the PDF to Documents.", "click 431,252"),
+        ("documents", "Verified: Reef survey.pdf is in Documents.", FOLDER),
+    ]),
+    ("guide", "Visual assistance", "Show me where to insert a chart. Don’t change the report.", [
+        ("toolbar", "Look at the toolbar above the report.", "rect 56,78,470,110 red"),
+        ("chart", "Find the three vertical bars.", "circle 271,94,18 red"),
+        ("hint", "That’s Insert chart. The report hasn’t changed.", "label 223,138 red : Insert chart"),
+    ]),
+    ("testing", "Software testing", "Check that cancelling an export leaves Documents empty.", [
+        EXPORT, PDF, NAME,
+        ("cancelled", "Cancel instead of saving the file.", "click 324,252"),
+        ("empty", "Passed: Cancel left Documents empty.", FOLDER),
+    ]),
 ]
 
 
-def boxed_list(value: Any) -> list[Any]:
-    return json.loads(json.dumps(value))
-
-
-def bench_snapshot(
-    platform: MemoryPlatform, executor: DesktopExecutor
-) -> dict[str, Any]:
-    ink = executor.drawings.ink.get("desktop")
-    strokes = []
-    if ink is not None:
-        for s in ink.strokes:
-            strokes.append(
-                {
-                    "tool": s.tool,
-                    "points": boxed_list(s.points),
-                    "color": s.color,
-                    "size": s.size,
-                    "text": s.text,
-                    "background": s.background,
-                }
-            )
-    ptr = platform.pointer()
-    held = executor.held_keys + executor.held_modifiers + executor.held_buttons
-    return {
-        "pointer": [round(ptr.x, 2), round(ptr.y, 2)],
-        "pointer_moved": not (ptr.x == 0 and ptr.y == 0),
-        "nodes": [json.loads(json.dumps(n.to_dict())) for n in executor.drawings.nodes],
-        "strokes": strokes,
-        "held": list(held),
-    }
-
-
-def step_message(result: Any) -> str:
-    raw = result.command.raw or result.command.name
-    if not result.ok:
-        return f"{raw}: {result.error}"
-    detail = result.detail or {}
-    if detail.get("message"):
-        return f"{raw}: {detail['message']}"
-    if result.command.name == "move":
-        return f"{raw}: {detail.get('duration_ms', 0.0):.0f} ms"
-    if detail.get("id"):
-        return f"{raw}: id {detail['id']}"
-    if "strokes" in detail:
-        return f"{raw}: {detail['strokes']} stroke(s)"
-    if "held" in detail:
-        names = " ".join(detail["held"]) or "none"
-        return f"{raw}: held {names}"
-    if "key" in detail:
-        mods = "+".join(detail.get("modifiers") or [])
-        key = detail["key"]
-        return f"{raw}: {'+'.join([mods, key]) if mods else key}"
-    if detail.get("released"):
-        return f"{raw}: all holds released"
-    return f"{raw}: ok"
+def editor_state(events: list[tuple]) -> tuple[str, list[str]]:
+    """Read the simulated app's state from received events, not the requested step."""
+    view, name = "editor", ""
+    files: list[str] = []
+    for kind, *args in events:
+        if kind == "type_text" and view == "pdf":
+            name = args[0]
+            view = "name"
+        elif kind == "click":
+            point = tuple(args[-2:])
+            if point == (92, 60) and view == "editor":
+                view = "export"
+            elif point == (126, 165) and view == "export":
+                view = "formats"
+            elif point == (296, 165) and view == "formats":
+                view = "pdf"
+            elif point == (431, 252) and view == "name":
+                files.append(name + ".pdf")
+                view = "saved"
+            elif point == (324, 252) and view == "name":
+                view = "cancelled"
+            elif point == (552, 73) and view in ("saved", "cancelled"):
+                view = "documents" if files else "empty"
+            else:
+                raise ValueError(f"Unexpected click at {point} in {view}")
+    return view, files
 
 
 def build_bench() -> dict[str, Any]:
-    pic = Picture(960, 600)
-    scenarios: list[dict[str, Any]] = []
-    for spec in BENCH_SCENARIOS:
-        commands, parse_error = parse_reply(spec["text"], pic)
-        assert parse_error is None, parse_error
-        steps: list[dict[str, Any]] = []
-        for i, cmd in enumerate(commands):
-            platform = MemoryPlatform(width=960, height=600)
-            executor = DesktopExecutor(platform)
-            results = executor.execute_reply(commands[: i + 1], pic)
-            result = results[-1]
-            steps.append(
-                {
-                    "command": cmd.raw,
-                    "ok": bool(result.ok),
-                    "error": result.error,
-                    "message": step_message(result),
-                    "state": bench_snapshot(platform, executor),
-                }
-            )
-        initial = bench_snapshot(
-            MemoryPlatform(width=960, height=600),
-            DesktopExecutor(MemoryPlatform(width=960, height=600)),
-        )
-        scenarios.append(
-            {
-                "id": spec["id"],
-                "title": spec["title"],
-                "blurb": spec["blurb"],
-                "initial": initial,
-                "steps": steps,
-            }
-        )
+    scenarios = []
+    for key, title, prompt, script in BENCH_SCENARIOS:
+        platform = MemoryPlatform()
+        executor = DesktopExecutor(platform)
+        pic = platform.picture()
+        steps = []
+        for view, result, source in script:
+            commands, error = parse_reply(source, pic)
+            if error:
+                raise ValueError(error)
+            actions = []
+            for command, response in zip(commands, executor.execute_reply(commands, pic), strict=True):
+                if not response.ok:
+                    raise ValueError(response.error)
+                actions.append({"command": command.raw, "detail": response.detail,
+                                "receipt": receipt(platform.name, response)})
+            screen, files = editor_state(platform.events)
+            expected = "editor" if key == "guide" or view == "file" else view
+            if screen != expected or (files and files != ["Reef survey.pdf"]):
+                raise ValueError(f"Unexpected demo state: {screen} {files}")
+            pointer = platform.pointer()
+            steps.append({"view": view, "result": result, "actions": actions,
+                          "pointer": [pointer.x, pointer.y], "files": files})
+        scenarios.append({"id": key, "title": title, "prompt": prompt, "steps": steps})
     return {"scenarios": scenarios}
 
 
@@ -786,10 +704,10 @@ def page_shell(
   <div class="container">
     <a class="wordmark" href="{root}index.html" aria-label="Scubadive home">{FAVICON_SVG}<span>Scubadive</span></a>
     <nav class="primary-nav" aria-label="Primary">
+      <a href="{root}index.html#run">Run</a>
       <a href="{root}index.html#language">Language</a>
       <a href="{root}index.html#inside">Inside</a>
       <a href="{root}index.html#evidence">Evidence</a>
-      <a href="{root}index.html#run">Run</a>
       <a href="{root}index.html#wiki">Wiki</a>
       <a href="{REPO_URL}" target="_blank" rel="noopener">GitHub</a>
     </nav>
@@ -799,7 +717,7 @@ def page_shell(
     footer = f"""
 <footer class="site-footer">
   <div class="container">
-    <p>Scubadive, a clean-room desktop computer-use agent. MIT licensed. Built from this repository by <code>tools/build_site.py</code>.</p>
+    <p>Scubadive is a clean-room Python desktop agent. MIT licensed.</p>
     <nav aria-label="Footer">
       <a href="{REPO_URL}" target="_blank" rel="noopener">Repository</a>
       <a href="{root}docs/protocol.html">Protocol</a>
@@ -833,6 +751,13 @@ def page_shell(
   <link rel="icon" type="image/svg+xml" href="{root}assets/favicon.svg">
   <link rel="preload" href="{root}assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{root}assets/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try {{
+      const pref = localStorage.getItem("scubadive-theme");
+      if (pref === "night" || (!pref && matchMedia("(prefers-color-scheme: dark)").matches))
+        document.documentElement.dataset.theme = "night";
+    }} catch {{ /* The theme switch also works without storage. */ }}
+  </script>
   <link rel="stylesheet" href="{root}assets/site.css">
 </head>
 <body class="{body_class}">
@@ -848,7 +773,6 @@ def page_shell(
 
 def sidebar_html(out_rel: str, descriptions: dict[str, str]) -> str:
     page_dir = posixpath.dirname(out_rel)
-    root_prefix = "../" if page_dir else ""
 
     def link(target: str, label: str, desc: str = "") -> str:
         href = posixpath.relpath(target, page_dir or ".")
@@ -868,7 +792,7 @@ def sidebar_html(out_rel: str, descriptions: dict[str, str]) -> str:
         parts.append(link(target, label, src))
     parts.append("</ul>")
     parts.append(
-        f"<h2>Site</h2><ul>{link('index.html', 'Home', 'Overview, bench, and source facts')}</ul>"
+        f"<h2>Site</h2><ul>{link('index.html', 'Home', 'Overview, desktop demos, and source facts')}</ul>"
     )
     parts.append("</nav>")
     return "".join(parts)
@@ -881,69 +805,48 @@ def figure(value: str, label: str) -> str:
     return f'<div class="figure"><span class="value">{html.escape(value)}</span><span class="label">{html.escape(label)}</span></div>'
 
 
-def escape_svg_text(text: str) -> str:
-    return html.escape(text, quote=False)
+def desktop_svg(prefix: str = "") -> str:
+    source = (ROOT / "tools" / "desktop.svg").read_text(encoding="utf-8").strip()
+    # Each inline editor needs its own paint servers and symbol references.
+    return source.replace('id="', f'id="{prefix}').replace('href="#', f'href="#{prefix}').replace(
+        'url(#', f'url(#{prefix}'
+    )
 
 
-def loop_svg() -> str:
-    boxes = [
-        ("You", "task text", False),
-        ("Model", "OpenAI-compatible, CLI, script, or echo", False),
-        ("Parser + Executor", "validate lines, run commands", True),
-        ("Platform", "macOS, Linux, WSL, Windows, memory", False),
-    ]
-    x = 10
-    y = 26
-    w = 218
-    h = 92
-    gap = 22
-    parts = [
-        '<svg viewBox="0 0 1000 210" role="img" aria-labelledby="loop-title loop-desc">',
-        '<title id="loop-title">One session turn</title>',
-        '<desc id="loop-desc">A task goes to the model, its reply lines are parsed and validated, executed against a platform, and the fresh picture and results return to the model.</desc>',
-        '<defs><marker id="loop-arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path class="loop-arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>',
-    ]
-    centers: list[tuple[float, float]] = []
-    for i, (title, sub, accent) in enumerate(boxes):
-        bx = x + i * (w + gap)
-        centers.append((bx + w / 2, y + h / 2))
-        parts.append(
-            f'<rect class="loop-box{" loop-box--accent" if accent else ""}" x="{bx}" y="{y}" width="{w}" height="{h}" rx="4"/>'
-        )
-        parts.append(
-            f'<text class="loop-title{" loop-title--on-accent" if accent else ""}" x="{bx + 14}" y="{y + 32}">{escape_svg_text(title)}</text>'
-        )
-        words = sub.split()
-        lines: list[str] = []
-        cur = ""
-        for word in words:
-            if cur and len(cur) + len(word) + 1 > 26:
-                lines.append(cur)
-                cur = word
-            else:
-                cur = (cur + " " + word).strip()
-        if cur:
-            lines.append(cur)
-        for j, line in enumerate(lines[:3]):
-            parts.append(
-                f'<text class="loop-sub" x="{bx + 14}" y="{y + 54 + j * 16}">{escape_svg_text(line)}</text>'
-            )
-        if i < len(boxes) - 1:
-            nx = bx + w
-            parts.append(
-                f'<path class="loop-arrow" d="M{nx + 2} {y + h / 2} H {nx + gap - 4}"/>'
-            )
-    p0x = centers[-1][0]
-    p1x = centers[1][0]
-    bottom = y + h
-    parts.append(
-        f'<path class="loop-arrow" d="M{p0x} {bottom + 2} V 162 H {p1x} V {bottom + 6}"/>'
-    )
-    parts.append(
-        f'<text class="loop-sub" x="{(p0x + p1x) / 2}" y="192" text-anchor="middle">fresh picture + command results</text>'
-    )
-    parts.append("</svg>")
-    return "".join(parts)
+WALKTHROUGH = [
+    ("export", "Find Export.", "You want a PDF, but the editor has no API. The model finds the File menu on screen and opens it."),
+    ("pdf", "Choose PDF.", "The model picks PDF from the export options. The dialog shows where the file will go: Documents."),
+    ("name", "Name the report.", "Scubadive types “Reef survey”. The editor adds .pdf. In a live run, you review the Save click before it happens."),
+    ("documents", "Check the folder.", "A click doesn’t prove a save. Open the simulated Documents folder and look for Reef survey.pdf."),
+]
+
+
+def build_walkthrough(trace: dict[str, Any]) -> str:
+    steps = {s["view"]: s for s in trace["steps"]}
+    beats = []
+    for i, (view, title, text) in enumerate(WALKTHROUGH, 1):
+        x, y = steps[view]["pointer"]
+        beats.append(f"""<article class="story-beat" data-view="{view}" data-x="{x}" data-y="{y}">
+          <div>
+            <span class="folio">PDF export &nbsp; / &nbsp; {i:02d} of {len(WALKTHROUGH):02d}</span>
+            <h3>{html.escape(title)}</h3>
+            <p>{html.escape(text)}</p>{'<span class="scroll-hint">↓ &nbsp; Scroll to follow the export</span>' if i == 1 else ""}
+          </div>
+        </article>""")
+    return f"""
+<section id="walkthrough" tabindex="-1" aria-labelledby="walkthrough-title">
+  <h2 class="visually-hidden" id="walkthrough-title">Export a report as a PDF</h2>
+  <div class="container story-grid">
+    <figure class="story-stage">
+      <div class="stage-art">
+        <div class="viewport" data-view="export">{desktop_svg("story-")}</div>
+      </div>
+      <figcaption><span>Simulated desktop</span><a href="#run">Skip to setup ↓</a></figcaption>
+    </figure>
+    <div class="story-copy">{''.join(beats)}</div>
+  </div>
+</section>
+"""
 
 
 def build_index(
@@ -954,7 +857,6 @@ def build_index(
     tests: int,
     evidence_count: int,
     evidence_size: str,
-    platforms: list[dict[str, Any]],
     bench: dict[str, Any],
     manifest_pages: list[dict[str, Any]],
 ) -> str:
@@ -962,89 +864,49 @@ def build_index(
     descriptions = {p["path"]: p["description"] for p in manifest_pages}
     bench_json = json.dumps(bench, separators=(",", ":")).replace("</", "<\\/")
 
-    # Hero and bench
+    trace = bench["scenarios"][0]
+    first = trace["steps"][0]
+    tabs = "".join(
+        f'<button type="button" role="tab" id="tab-{s["id"]}" data-scenario="{s["id"]}" '
+        f'aria-controls="panel-bench" aria-selected="{str(i == 0).lower()}" '
+        f'tabindex="{0 if i == 0 else -1}">{html.escape(s["title"])}</button>'
+        for i, s in enumerate(bench["scenarios"])
+    )
     hero = f"""
 <main id="main">
 <section class="hero">
   <div class="container hero-grid">
     <div class="hero-copy">
-      <h1>Scubadive<span class="mark" aria-hidden="true"></span></h1>
-      <p>A clean-room Python {html.escape(python_req)} desktop computer-use agent: line-based desktop commands, an offline-testable executor, and any model you supply.</p>
+      <h1>Give your AI <br>a desktop<span class="mark">.</span></h1>
+      <p>Scubadive lets your own AI model see your screen, operate applications and perform tasks using your mouse and keyboard.</p>
+      <p class="tagline">Run locally. Choose your model. Stay in control.</p>
       <div class="hero-actions">
-        <a class="btn" href="#run">Run the bench</a>
-        <a class="btn btn--quiet" href="docs/protocol.html">Read the protocol</a>
+        <a class="btn" href="#walkthrough"><svg width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><path d="M1 0 13 7 1 14Z" fill="currentColor"/></svg>Watch it work</a>
+        <a class="btn btn--quiet" href="#run">Get started</a>
       </div>
     </div>
-    <div class="bench" id="bench" aria-labelledby="bench-title">
-      <div class="bench-head">
-        <h2 id="bench-title">Command bench</h2>
-        <span class="step-counter" id="bench-counter" aria-live="off">Step 0 of 0</span>
-      </div>
-      <div class="scenario-tabs" role="tablist" aria-label="Bench scenarios">
-        <button type="button" role="tab" id="tab-annotate" data-scenario="annotate" aria-controls="panel-bench" aria-selected="true">Annotate</button>
-        <button type="button" role="tab" id="tab-ink" data-scenario="ink" aria-controls="panel-bench" aria-selected="false" tabindex="-1">Ink</button>
-        <button type="button" role="tab" id="tab-holds" data-scenario="holds" aria-controls="panel-bench" aria-selected="false" tabindex="-1">Holds</button>
-      </div>
-      <div class="scenario-panel" id="panel-bench" role="tabpanel" aria-labelledby="tab-annotate">
-        <div class="viewport" id="demo-viewport" aria-label="Captured 960 by 600 desktop picture with a pointer crosshair, glass annotations, and ink">
-          <svg id="demo-svg" viewBox="0 0 960 600" role="img" aria-label="Simulated desktop picture. The command tape below describes each action in text.">
-            <rect width="960" height="600" fill="#191510"/>
-            <line class="ruler" x1="150" y1="52" x2="820" y2="52"/>
-            <line class="ruler" x1="60" y1="88" x2="60" y2="510"/>
-            <g>
-              <line class="ruler" x1="150" y1="44" x2="150" y2="52"/>
-              <line class="ruler" x1="300" y1="44" x2="300" y2="52"/>
-              <line class="ruler" x1="450" y1="44" x2="450" y2="52"/>
-              <line class="ruler" x1="600" y1="44" x2="600" y2="52"/>
-              <line class="ruler" x1="750" y1="44" x2="750" y2="52"/>
-              <text class="ruler-label" x="150" y="36">240</text>
-              <text class="ruler-label" x="300" y="36">480</text>
-              <text class="ruler-label" x="450" y="36">720</text>
-              <text class="ruler-label" x="600" y="36">960</text>
-              <text class="ruler-label" x="750" y="36">1200</text>
-              <line class="ruler" x1="52" y1="180" x2="60" y2="180"/>
-              <line class="ruler" x1="52" y1="330" x2="60" y2="330"/>
-              <line class="ruler" x1="52" y1="480" x2="60" y2="480"/>
-              <text class="ruler-label" x="18" y="185">150</text>
-              <text class="ruler-label" x="18" y="335">300</text>
-              <text class="ruler-label" x="18" y="485">450</text>
-            </g>
-            <rect x="110" y="80" width="740" height="440" rx="14" fill="#221d15" stroke="#3a3227" stroke-width="2"/>
-            <rect class="sheet-rule" x="150" y="122" width="180" height="14" rx="7"/>
-            <rect class="sheet-rule" x="150" y="164" width="420" height="12" rx="6" opacity="0.75"/>
-            <rect class="sheet-line" x="150" y="196" width="640" height="9" rx="4.5"/>
-            <rect class="sheet-line" x="150" y="220" width="610" height="9" rx="4.5"/>
-            <rect class="sheet-line" x="150" y="244" width="650" height="9" rx="4.5"/>
-            <rect class="sheet-line" x="150" y="358" width="560" height="9" rx="4.5"/>
-            <rect class="sheet-line" x="150" y="382" width="600" height="9" rx="4.5"/>
-            <rect class="sheet-line" x="150" y="406" width="430" height="9" rx="4.5"/>
-            <g id="scene"></g>
-            <g id="cursor" class="demo-cursor" transform="translate(0 0)">
-              <line class="cursor-line" x1="-26" y1="0" x2="-7" y2="0"/>
-              <line class="cursor-line" x1="7" y1="0" x2="26" y2="0"/>
-              <line class="cursor-line" x1="0" y1="-26" x2="0" y2="-7"/>
-              <line class="cursor-line" x1="0" y1="7" x2="0" y2="26"/>
-              <circle class="cursor-dot" cx="0" cy="0" r="4.5"/>
-            </g>
-          </svg>
-          <span class="corner corner--tl" aria-hidden="true"></span>
-          <span class="corner corner--tr" aria-hidden="true"></span>
-          <span class="corner corner--bl" aria-hidden="true"></span>
-          <span class="corner corner--br" aria-hidden="true"></span>
+    <section class="bench" id="bench" aria-label="Simulated desktop">
+      <div class="scenario-tabs" role="tablist" aria-label="Desktop scenarios">{tabs}</div>
+      <div class="scenario-panel" id="panel-bench" role="tabpanel" aria-labelledby="tab-automation">
+        <p id="request">{html.escape(trace["prompt"])}</p>
+        <div class="viewport" data-view="file" id="demo-viewport">
+          {desktop_svg()}
+          <div class="bench-readout"><span>Simulated desktop</span><code id="bench-command">{html.escape(first["actions"][0]["command"])}</code></div>
         </div>
-        <div class="bench-status">
-          <p class="bench-result" id="bench-result" aria-live="polite"></p>
-          <div class="bench-controls">
-            <button class="btn btn--accent btn--small" type="button" id="bench-play" aria-pressed="false">Pause</button>
-            <button class="btn btn--quiet btn--small" type="button" id="bench-step">Next step</button>
-            <button class="btn btn--quiet btn--small" type="button" id="bench-reset">Reset</button>
-          </div>
+        <div class="step-info" role="status" aria-live="off" aria-atomic="true">
+          <span id="bench-counter">Step 1 of {len(trace["steps"])}</span>
+          <span id="bench-result">{html.escape(first["result"])}</span>
         </div>
-        <p class="bench-readout step-counter" id="bench-readout" aria-hidden="true"></p>
-        <ol class="tape" id="bench-tape" aria-label="Command tape. Select a line to jump to that step."></ol>
+        <div class="bench-controls">
+          <button class="btn btn--accent btn--small" type="button" id="bench-play">Play</button>
+          <button class="btn btn--quiet btn--small" type="button" id="bench-step">Next step</button>
+          <button class="btn btn--quiet btn--small" type="button" id="bench-reset">Reset</button>
+          <ol class="tape" id="bench-tape" aria-label="Jump to a step"></ol>
+        </div>
         <script id="bench-data" type="application/json">{bench_json}</script>
+        <noscript>Enable JavaScript to play the desktop examples.</noscript>
       </div>
-    </div>
+    </section>
   </div>
 </section>
 """
@@ -1069,10 +931,10 @@ def build_index(
         )
     limits = [
         (
-            "Response limit",
-            f"{cmd_mod.parse_reply.__defaults__[0] if False else 8192} bytes",
+            "Default command limit",
+            f"{Config.max_command_bytes:,} bytes",
         ),
-        ("Wire event", f"{MAX_EVENT_BYTES:,} bytes"),
+        ("Protocol frame", f"{MAX_EVENT_BYTES:,} bytes"),
         ("Canvas list", f"{MAX_CANVASES}"),
         ("Ink size", "@1 to @10000"),
         ("Max wait", f"{cmd_mod.MAX_WAIT_SECONDS:.0f} s"),
@@ -1089,13 +951,13 @@ def build_index(
 <section class="section" id="language" aria-labelledby="language-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="language-title">One line, one command, validated against the picture.</h2>
-      <p>The model replies with plain lines. Blank lines, <code># </code> comments, and code fences are ignored. The first bad line stops the rest of the reply and releases every hold.</p>
+      <h2 id="language-title">One command per line.</h2>
+      <p>The parser ignores blank lines, <code># </code> comments and code fences. If a line is invalid, <code>exec</code> rejects the batch before it runs.</p>
     </div>
     <div class="lang-grid">
       <div>
         <dl class="limits">{limits_html}</dl>
-        <p class="grammar-note">Limits come from <code>scubadive.commands</code>, <code>scubadive.drawings</code>, and <code>scubadive.protocol</code>. Errors mirror the original app word for word.</p>
+        <p class="grammar-note">These are syntax and reference limits. Support depends on the platform. Capture needs <code>--vision</code> and desktop input needs <code>--live</code>.</p>
       </div>
       <div>
         <div class="grammar-tabs" role="tablist" aria-label="Command groups">{"".join(grammar_tabs)}</div>
@@ -1115,12 +977,18 @@ def build_index(
 <section class="section" id="inside" aria-labelledby="inside-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="inside-title">A small loop with nothing hidden behind it.</h2>
-      <p>Session turns model text into commands and results into the next screenshot. Every backend sits behind one protocol, so the executor is tested offline against memory.</p>
+      <h2 id="inside-title">From a request to a result.</h2>
+      <p>Use a vision model to work with apps that have no automation API. Scubadive translates its instructions into mouse and keyboard actions.</p>
     </div>
     <figure class="loop-figure">
-      {loop_svg()}
-      <figcaption>Session.send repeats the loop while replies contain commands and the step budget remains. A parse error is reported; an execution error releases all holds and skips the rest of the reply.</figcaption>
+      <ol>
+        <li><strong>Ask</strong><span>Describe the task. With <code>--vision</code>, the model also receives a screenshot.</span></li>
+        <li><strong>Plan</strong><span>Your model proposes a command, such as opening the File menu.</span></li>
+        <li><strong>Review</strong><span>In <code>run --live</code>, approve the command in your terminal before Scubadive sends it.</span></li>
+        <li><strong>Check</strong><span>Look for the result in the app. For a saved report, check the destination folder.</span></li>
+      </ol>
+      <figcaption>A click alone can’t confirm a save. The walkthrough checks a simulated folder, not your files.</figcaption>
+      <p class="fixture-note">The X11 test types in a field on a virtual display, presses Submit and checks the value received by the button callback. <a href="{BLOB_URL}tools/smoke_x11.py">Read the separate X11 test</a></p>
     </figure>
     <div class="table-scroll">
       <table class="module-table">
@@ -1149,20 +1017,22 @@ def build_index(
         f"<div><dt>{html.escape(k)}</dt><dd>{html.escape(v)}</dd></div>"
         for k, v in identity_rows
     )
+    adapters = ("macos", "linux", "wsl", "windows")
+    adapter_count = sum((ROOT / "scubadive/platforms" / f"{name}.py").exists() for name in adapters)
     figures = "".join(
         [
-            figure(str(tests), "pytest tests, all offline"),
-            figure(f"{pkg_lines:,}", "lines of package code, stdlib only"),
-            figure("0", "runtime dependencies"),
-            figure(str(len(platforms)), "desktop backends plus memory"),
+            figure(str(tests), "test functions in source"),
+            figure(f"{pkg_lines:,}", "lines of Python in the package"),
+            figure("0", "third-party packages needed for rehearsal"),
+            figure(str(adapter_count), "OS adapters, plus the memory simulator"),
         ]
     )
     evidence = f"""
 <section class="section section--invert" id="evidence" aria-labelledby="evidence-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="evidence-title">Grounded in the original app, rebuilt clean.</h2>
-      <p>FINDINGS.md records the reverse-engineered contract for the original Mac app. Scubadive follows it with original code, and every figure on this page is measured from the tree.</p>
+      <h2 id="evidence-title">What the rebuild is based on.</h2>
+      <p>The ledger identifies the original Mac app. The counts describe Scubadive’s Python source, not platform test results.</p>
     </div>
     <div class="evidence-grid">
       <div>
@@ -1171,66 +1041,51 @@ def build_index(
       </div>
       <div>
         <div class="evidence-figures">{figures}</div>
-        <p class="grammar-note evidence-meta">{evidence_count} evidence files, {html.escape(evidence_size)}, plus {test_lines:,} lines of tests. Client events: {len(CLIENT_EVENTS)}; server events: {len(SERVER_EVENTS)}.</p>
+        <p class="evidence-meta">{evidence_count} evidence files, {html.escape(evidence_size)}, plus {test_lines:,} lines of tests. The reference protocol defines {len(CLIENT_EVENTS)} client events and {len(SERVER_EVENTS)} server events.</p>
       </div>
     </div>
   </div>
 </section>
 """
 
-    # Run section
-    clone_cmd = f"git clone {REPO_URL}.git\ncd scubadive\npython3 -m pytest scubadive/tests -q\npython3 -m scubadive platforms"
-    parse_cmd = "python3 -m scubadive parse 'move 10,20\\nclick'\npython3 -m scubadive exec --platform memory $'move 10,10\\nclick'"
-    config_cmd = """# copy examples/config.toml, then:
-python3 -m scubadive --config examples/config.toml run --model echo --platform memory "open the report\"""".strip()
-    config_toml = """default_model = "local"
-
-[[models]]
-id = "local"
-label = "Local Qwen (Ollama)"
-provider = "openai-compatible"
-model = "qwen2.5-vl:7b"
-base_url = "http://localhost:11434/v1"
-api_key_env = "OLLAMA_API_KEY" """.strip()
-    serve_cmd = """python3 -m scubadive serve --port 8765 --platform memory
-
-curl -s -X POST http://127.0.0.1:8765/v1/session \\
-  -H 'Content-Type: application/json' -d '{}'""".strip()
+    clone_cmd = f"git clone {REPO_URL}.git\ncd scubadive"
+    actions = [action for step in trace["steps"] for action in step["actions"]]
+    commands = r"\n".join(action["command"] for action in actions)
+    exec_cmd = f"python3 -m scubadive exec --platform memory '{commands}'"
+    outcomes = "".join(
+        f'<li><code>{html.escape(step["command"])}</code>'
+        f'<code>{step["receipt"]["effect"]} {step["receipt"]["evidence"]}</code></li>'
+        for step in actions
+    )
     run = f"""
 <section class="section" id="run" aria-labelledby="run-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="run-title">Four steps from clone to a running Scubadive loop.</h2>
-      <p>Python {html.escape(python_req)} is the only requirement. Tests, the memory platform, and the echo model run offline; ffmpeg and PyObjC are optional.</p>
+      <h2 id="run-title">Get started.</h2>
+      <p>Try the export commands with Python {html.escape(python_req)} or newer. This first run needs no model or desktop permissions. It simulates input only. It won’t create a PDF.</p>
     </div>
     <div class="run-grid">
       <ol class="run-index">
-        <li><span class="step-num">01</span><span class="step-text">Clone and verify the tree</span></li>
-        <li><span class="step-num">02</span><span class="step-text">Parse and execute offline</span></li>
-        <li><span class="step-num">03</span><span class="step-text">Connect a model you supply</span></li>
-        <li><span class="step-num">04</span><span class="step-text">Serve the HTTP engine</span></li>
+        <li><span class="step-num">01</span><a class="step-text" href="#checkout">Get the source</a></li>
+        <li><span class="step-num">02</span><a class="step-text" href="#execute">Run in memory</a></li>
+        <li><span class="step-num">03</span><a class="step-text" href="#compare">Check the result</a></li>
       </ol>
       <div class="run-steps">
-        <div class="run-step">
-          <h3>Clone and verify the tree</h3>
-          <p>Run the full offline suite, then list the five backends. The detected platform is marked with an asterisk.</p>
+        <div class="run-step" id="checkout">
+          <h3>Get the source</h3>
           <div class="code-slab"><pre id="cmd-clone"><code>{html.escape(clone_cmd)}</code></pre><button class="copy-btn" type="button" data-copy="cmd-clone">Copy</button></div>
         </div>
-        <div class="run-step">
-          <h3>Parse and execute offline</h3>
-          <p>Literal <code>\\n</code> expands into line breaks. <code>parse</code> prints one JSON object per command; <code>exec --platform memory</code> records actions without touching the OS.</p>
-          <div class="code-slab"><pre id="cmd-parse"><code>{html.escape(parse_cmd)}</code></pre><button class="copy-btn" type="button" data-copy="cmd-parse">Copy</button></div>
+        <div class="run-step" id="execute">
+          <h3>Run in memory</h3>
+          <p>The CLI turns each literal <code>\\n</code> into a line break.</p>
+          <div class="code-slab"><pre id="cmd-exec"><code>{html.escape(exec_cmd)}</code></pre><button class="copy-btn" type="button" data-copy="cmd-exec">Copy</button></div>
         </div>
-        <div class="run-step">
-          <h3>Connect a model you supply</h3>
-          <p>Any OpenAI-compatible chat endpoint, local CLI command, Python callable, or the deterministic echo model works. The config below is the example shipped in <code>examples/config.toml</code>.</p>
-          <div class="code-slab"><pre id="cmd-config"><code>{html.escape(config_toml)}</code></pre><button class="copy-btn" type="button" data-copy="cmd-config">Copy</button></div>
-          <div class="code-slab code-slab--spaced code-slab--wrap"><pre id="cmd-run"><code>{html.escape(config_cmd)}</code></pre><button class="copy-btn" type="button" data-copy="cmd-run">Copy</button></div>
-        </div>
-        <div class="run-step">
-          <h3>Serve the HTTP engine</h3>
-          <p><code>serve</code> exposes <code>/health</code>, <code>/v1/models</code>, session create, input, event drain, and close, all backed by stdlib <code>ThreadingHTTPServer</code>.</p>
-          <div class="code-slab"><pre id="cmd-serve"><code>{html.escape(serve_cmd)}</code></pre><button class="copy-btn" type="button" data-copy="cmd-serve">Copy</button></div>
+        <div class="run-step" id="compare">
+          <h3>Check the result</h3>
+          <p>Look for <code>dispatched simulated</code> on each line. The mouse and keyboard events stayed in memory.</p>
+          <ol class="outcomes">{outcomes}</ol>
+          <p>Next, <a href="wiki/models.html">connect your own model</a>. Use a local endpoint to keep screenshots on your machine. Screen capture and live input are separate choices.</p>
+          <a href="wiki/reference-cli.html">CLI reference</a>
         </div>
       </div>
     </div>
@@ -1252,7 +1107,7 @@ curl -s -X POST http://127.0.0.1:8765/v1/session \\
 <section class="section" id="wiki" aria-labelledby="wiki-title">
   <div class="container">
     <div class="section-head">
-      <h2 id="wiki-title">A wiki written for agents and people alike.</h2>
+      <h2 id="wiki-title">Guides and references.</h2>
       <p>Curated guides explain the contract; generated reference pages are rebuilt from source and checked in CI. The manifest records the byte size and SHA-256 of every page.</p>
     </div>
     <div class="wiki-grid">
@@ -1264,10 +1119,10 @@ curl -s -X POST http://127.0.0.1:8765/v1/session \\
 </section>
 </main>
 """
-    body = hero + language + inside + evidence + run + wiki
+    body = hero + build_walkthrough(trace) + run + language + inside + evidence + wiki
     return page_shell(
-        title="Scubadive: clean-room desktop computer-use agent in Python",
-        description="A clean-room Python desktop computer-use agent: line-based commands, an offline-testable executor, pluggable models, and cross-platform backends.",
+        title="Scubadive: Give your AI a desktop.",
+        description="Use your own model to control desktop apps. Watch a simulated PDF export, get visual guidance or test a dialog. Then try the Python commands locally.",
         body=body,
         out_rel="index.html",
     )
@@ -1293,7 +1148,6 @@ def build_site_outputs() -> dict[str, bytes]:
     modules, pkg_lines, test_lines = module_inventory()
     tests = count_test_functions()
     evidence_count, evidence_size = evidence_facts()
-    platforms = platform_rows()
     bench = build_bench()
 
     outputs: dict[str, bytes] = {}
@@ -1306,14 +1160,12 @@ def build_site_outputs() -> dict[str, bytes]:
         tests=tests,
         evidence_count=evidence_count,
         evidence_size=evidence_size,
-        platforms=platforms,
         bench=bench,
         manifest_pages=manifest_pages,
     )
     outputs["index.html"] = index_html.encode("utf-8")
 
     resolver = LinkResolver(manifest_set)
-    sidebar = sidebar_html("wiki/overview.html", descriptions)
 
     # Wiki pages
     for page in [p["path"] for p in manifest_pages]:
@@ -1344,11 +1196,10 @@ def build_site_outputs() -> dict[str, bytes]:
     # Repo docs
     for out_rel, src_rel, label in DOC_PAGES:
         text = (ROOT / src_rel).read_text(encoding="utf-8")
-        rendered, toc = render_markdown(text, src_rel, out_rel, resolver, manifest_set)
+        rendered, _ = render_markdown(text, src_rel, out_rel, resolver, manifest_set)
         title_line = next(
             (ln[2:].strip() for ln in text.splitlines() if ln.startswith("# ")), label
         )
-        depth = out_rel.count("/")
         back_href = posixpath.relpath("index.html", posixpath.dirname(out_rel) or ".")
         body = f"""
 <div class="container wiki-layout">

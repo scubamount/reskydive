@@ -1,6 +1,7 @@
 # Reference: wire events
 
 Scubadive v1 JSON event vocabulary from `scubadive.protocol`.
+These are reference names, not a list of HTTP server features.
 
 - `MAX_EVENT_BYTES` = 65536 bytes
 - Event shape: JSON object with string `type`; optional `event_id`, `observed_at_ntp_ms`.

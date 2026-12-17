@@ -1,10 +1,11 @@
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from scubadive.config import Config, ModelSpec
+from scubadive.config import ModelSpec
 from scubadive.models import (
     ChatMessage,
     CommandModel,
@@ -45,7 +46,7 @@ def test_command_model_pipes_json():
         id="c",
         provider="command",
         command=[
-            "python3",
+            sys.executable,
             "-c",
             "import sys,json; d=json.load(sys.stdin); print(d['messages'][-1]['content'])",
         ],
@@ -59,10 +60,27 @@ def test_command_model_failure():
     spec = ModelSpec(
         id="c",
         provider="command",
-        command=["python3", "-c", "import sys; sys.stderr.write('boom'); sys.exit(2)"],
+        command=[
+            sys.executable,
+            "-c",
+            "import sys; sys.stderr.write('boom'); sys.exit(2)",
+        ],
     )
     with pytest.raises(ModelError, match="exited 2"):
         CommandModel(spec).complete([ChatMessage(role="user", content="x")])
+
+
+def test_command_timeout_does_not_disclose_arguments(monkeypatch):
+    import subprocess
+
+    def timeout(args, **kwargs):
+        raise subprocess.TimeoutExpired(args, 2)
+
+    monkeypatch.setattr(subprocess, "run", timeout)
+    spec = ModelSpec(id="c", provider="command", command=[sys.executable, "private-argument"])
+    with pytest.raises(ModelError, match="timed out") as exc:
+        CommandModel(spec).complete([])
+    assert "private-argument" not in str(exc.value)
 
 
 def test_script_model_callable():
@@ -95,7 +113,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def log_message(self, *args):
+    def log_message(self, format, *args):
         pass
 
 

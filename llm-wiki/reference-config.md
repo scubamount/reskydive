@@ -44,7 +44,7 @@ Dataclass fields and defaults from `scubadive.config`.
 | --- | --- |
 | `SCUBADIVE_CONFIG` | Default config path when `--config` is not passed |
 | `SCUBADIVE_DATA_DIR` | Default data directory (contains `scubadive.sqlite3`) |
-| `SCUBADIVE_PLATFORM` | Platform override (`macos`, `linux`, `wsl`, `windows`, `memory`) |
+| `SCUBADIVE_PLATFORM` | Override detection only. Does not enable native input or capture. |
 | `SCUBADIVE_MODEL_API_KEY` | Set for command models when an API key is configured |
 | `OPENAI_BASE_URL` | Fallback base URL for `openai-compatible` models |
 
@@ -54,8 +54,10 @@ Store path: `~/.local/share/scubadive/scubadive.sqlite3`
 ## Loading
 
 - `Config.load(path)` reads `.json` or `.toml` (TOML via `tomllib`).
-- If the path does not exist, returns `Config.default()`.
+- Missing `--config` and `SCUBADIVE_CONFIG` paths are errors. Only a missing implicit default uses `Config.default()`.
+- `exec` and `Session` cap the UTF-8 reply at the smaller of `max_command_bytes` and `max_reply_bytes`.
+- `max_picture_points`, `permanent_memory_words`, `words_per_note` and `notes_per_task` are not enforced quotas.
 - Default path: `$SCUBADIVE_CONFIG` or `~/.config/scubadive/config.toml`.
 - `Config.from_dict(data)` / `Config.to_dict()` round-trip.
 - `Config.model(id)` resolves a `ModelSpec`; with no models configured and
-  no id requested it returns the built-in `echo` model.
+  no id requested it returns an empty echo spec. CLI `run` requires explicit `--model echo` for the built-in demo.

@@ -16,45 +16,60 @@ from __future__ import annotations
 import json
 import threading
 import uuid
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Optional
 from urllib.parse import urlparse
 
-from .config import Config, ModelSpec
-from .models import ModelRegistry
-from .platforms import detect_platform, get_platform
-from .session import Session
-from .store import TaskStore
+from .config import Config
+from .models import ModelError
+from .session import Session, SessionError
 
 
 class _App:
-    def __init__(self, config: Config, platform_name: Optional[str] = None):
+    def __init__(self, config: Config, observation_source=None):
         self.config = config
-        self.platform_name = platform_name or config.platform or detect_platform()
-        self.registry = ModelRegistry(config.models)
-        if not any(m.id == "echo" for m in self.registry.specs()):
-            self.registry.register(
-                ModelSpec(id="echo", provider="echo", extra={"reply": ""})
-            )
-        self.sessions: dict[str, dict[str, Any]] = {}
+        self.platform_name = "memory"
+        self.observation_source = observation_source
+        self.sessions: dict[str, Session] = {}
         self.lock = threading.Lock()
+        self.closed = False
 
     def new_session(self) -> str:
-        platform = get_platform(self.platform_name)
-        store = TaskStore(":memory:")
-        events: list[dict[str, Any]] = []
-        session = Session(
-            self.config.default_model,
-            config=self.config,
-            platform=platform,
-            registry=self.registry,
-            store=store,
-            on_event=lambda ev: events.append(ev.to_dict()),
-        )
+        # Each echo provider consumes its own queue of replies.
+        spec = self.config.model(self.config.default_model)
+        if isinstance(spec.extra.get("replies"), list):
+            spec = replace(spec, extra={**spec.extra, "replies": list(spec.extra["replies"])})
+        source = self.observation_source() if self.observation_source else None
+        session = Session(spec, config=self.config, platform=source, vision=source is not None)
         sid = uuid.uuid4().hex
         with self.lock:
-            self.sessions[sid] = {"session": session, "events": events}
+            if self.closed:
+                session.close()
+                raise SessionError("Server closed.")
+            self.sessions[sid] = session
         return sid
+
+    def get(self, sid: str) -> Session | None:
+        with self.lock:
+            return self.sessions.get(sid)
+
+    def close(self) -> None:
+        with self.lock:
+            self.closed = True
+            sessions = list(self.sessions.values())
+            self.sessions.clear()
+        for session in sessions:
+            session.close()
+
+
+class EngineServer(ThreadingHTTPServer):
+    app: _App
+
+    def server_close(self) -> None:
+        super().server_close()
+        if hasattr(self, "app"):
+            self.app.close()
 
 
 def _make_handler(app: _App):
@@ -71,11 +86,12 @@ def _make_handler(app: _App):
             n = int(self.headers.get("Content-Length", 0) or 0)
             if n == 0:
                 return {}
-            try:
-                body = json.loads(self.rfile.read(n))
-                return body if isinstance(body, dict) else {}
-            except json.JSONDecodeError:
-                return {}
+            if n < 0 or n > 65536 or self.headers.get_content_type() != "application/json":
+                raise ValueError("Invalid request body")
+            body = json.loads(self.rfile.read(n))
+            if not isinstance(body, dict):
+                raise TypeError("Expected an object")
+            return body
 
         def do_GET(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
@@ -95,61 +111,86 @@ def _make_handler(app: _App):
                                 "label": m.label,
                                 "caption": m.caption,
                             }
-                            for m in app.registry.specs()
+                            for m in app.config.models
                         ],
                     },
                 )
                 return
             if path.startswith("/v1/session/") and path.endswith("/events"):
                 sid = path[len("/v1/session/") : -len("/events")]
-                entry = app.sessions.get(sid)
-                if entry is None:
+                session = app.get(sid)
+                if session is None:
                     self._send(404, {"error": "unknown session"})
                     return
-                with app.lock:
-                    events, entry["events"] = entry["events"], []
+                with session.lock:
+                    events = [event.to_dict() for event in session.events]
+                    session.events.clear()
                 self._send(200, {"events": events})
                 return
             self._send(404, {"error": "not found"})
 
         def do_POST(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
-            body = self._body()
-            if path == "/v1/session":
-                sid = app.new_session()
-                self._send(200, {"id": sid})
+            try:
+                body = self._body()
+            except (TypeError, ValueError, RecursionError):
+                self._send(400, {"error": "Expected a JSON object of at most 65536 bytes."})
                 return
-            if path.startswith("/v1/session/") and path.endswith("/input"):
-                sid = path[len("/v1/session/") : -len("/input")]
-                entry = app.sessions.get(sid)
-                if entry is None:
-                    self._send(404, {"error": "unknown session"})
-                    return
-                text = str(body.get("text", ""))
-                if not text:
-                    self._send(400, {"error": "text is required"})
+            if path == "/v1/session":
+                if body:
+                    self._send(400, {"error": "Session settings are server-side only."})
                     return
                 try:
-                    results = entry["session"].send(
-                        text, max_steps=int(body.get("max_steps", 1))
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    self._send(500, {"error": str(exc)})
+                    sid = app.new_session()
+                except (KeyError, ModelError, SessionError, ValueError, OSError):
+                    self._send(503, {"error": "Check the server's configured model and observation source."})
                     return
-                self._send(200, {"results": [r.to_wire() for r in results]})
+                self._send(200, {"id": sid})
                 return
-            self._send(404, {"error": "not found"})
+            if not path.startswith("/v1/session/") or not path.endswith("/input"):
+                self._send(404, {"error": "not found"})
+                return
+            session = app.get(path[len("/v1/session/") : -len("/input")])
+            if session is None:
+                self._send(404, {"error": "unknown session"})
+                return
+            text = body.get("text")
+            steps = body.get("max_steps", 1)
+            if (body.keys() - {"text", "max_steps"} or not isinstance(text, str)
+                    or not text.strip() or type(steps) is not int or not 1 <= steps <= 32):
+                self._send(400, {"error": "Expected text and optional max_steps (1 to 32)."})
+                return
+            outcome: dict[str, Any]
+            with session.lock:
+                try:
+                    results = session.send(text, max_steps=steps)
+                except SessionError:
+                    status = 409
+                    outcome = {"ok": False, "error": "Session closed or observation unavailable."}
+                except Exception:  # noqa: BLE001 - provider exceptions can contain private data
+                    status = 502
+                    outcome = {"ok": False, "error": "Session failed before completion."}
+                else:
+                    error = session.last_error
+                    status = 422 if error else 200
+                    outcome = {"ok": not error, "results": [r.to_wire() for r in results]}
+                    if error:
+                        outcome["error"] = error
+                outcome["record"] = session.record
+            self._send(status, outcome)
 
         def do_DELETE(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
             if path.startswith("/v1/session/"):
-                sid = path[len("/v1/session/") :]
-                app.sessions.pop(sid, None)
-                self._send(200, {"ok": True})
-                return
-            self._send(404, {"error": "not found"})
+                with app.lock:
+                    session = app.sessions.pop(path[len("/v1/session/") :], None)
+                if session is not None:
+                    session.close()
+                    self._send(200, {"ok": True})
+                    return
+            self._send(404, {"error": "unknown session"})
 
-        def log_message(self, *args: Any) -> None:
+        def log_message(self, format: str, *args: Any) -> None:
             pass
 
     return Handler
@@ -160,10 +201,16 @@ def make_server(
     host: str = "127.0.0.1",
     port: int = 8765,
     platform_name: Optional[str] = None,
-) -> ThreadingHTTPServer:
-    app = _App(config, platform_name)
-    httpd = ThreadingHTTPServer((host, port), _make_handler(app))
-    httpd.app = app  # type: ignore[attr-defined]
+    *,
+    observation_source=None,
+) -> EngineServer:
+    if platform_name not in (None, "memory"):
+        raise ValueError("The HTTP engine supports memory input only.")
+    if host not in ("127.0.0.1", "localhost"):
+        raise ValueError("The HTTP engine requires a loopback address.")
+    app = _App(config, observation_source)
+    httpd = EngineServer((host, port), _make_handler(app))
+    httpd.app = app
     return httpd
 
 

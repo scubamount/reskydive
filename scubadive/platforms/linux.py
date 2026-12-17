@@ -1,24 +1,30 @@
-"""Linux / Omarchy desktop backend.
-
-Prefers ydotool (Wayland/Hyprland-compatible, works on Omarchy) when available,
-falling back to xdotool for X11 sessions. Screenshots use grim (Wayland) or
-import/scrot (X11). When no tools are installed, actions are recorded without
-error (headless/CI mode).
-"""
+"""Linux input and capture for X11 and Hyprland sessions."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
+import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
-from .base import DisplayInfo, PlatformCapabilities, PointerState, Screenshot
+from .base import DisplayInfo, PlatformCapabilities, PointerState, Screenshot, capture_rect, checked_png
 from ..geometry import Picture
 
 KEY_CODES_YDOTOOL = {
+    "j": 36,
+    "k": 37,
+    "l": 38,
+    "n": 49,
+    "m": 50,
+    "u": 22,
+    "i": 23,
+    "o": 24,
+    "p": 25,
     "a": 30,
     "s": 31,
     "d": 32,
@@ -76,6 +82,16 @@ KEY_CODES_YDOTOOL = {
     "pageup": 104,
     "pagedown": 109,
     "delete": 111,
+    "end": 107,
+    "insert": 110,
+    "capslock": 58,
+    "super": 125,
+    "cmd": 125,
+    "alt": 56,
+    "right_cmd": 126,
+    "right_command": 126,
+    "right_ctrl": 97,
+    "right_option": 100,
     "left_option": 56,
     "left_shift": 42,
     "right_shift": 54,
@@ -92,17 +108,32 @@ KEY_CODES_YDOTOOL = {
     "f11": 87,
     "f12": 88,
 }
-MODIFIER_CODES = {"shift": 42, "ctrl": 29, "control": 29, "option": 56, "command": 125}
+X_KEYS = {
+    "command": "Super_L", "cmd": "Super_L", "super": "Super_L",
+    "right_cmd": "Super_R", "right_command": "Super_R",
+    "option": "Alt_L", "alt": "Alt_L", "left_option": "Alt_L", "right_option": "Alt_R",
+    "ctrl": "Control_L", "control": "Control_L", "right_ctrl": "Control_R",
+    "shift": "Shift_L", "left_shift": "Shift_L", "right_shift": "Shift_R",
+    "enter": "Return", "return": "Return", "escape": "Escape", "tab": "Tab",
+    "backspace": "BackSpace", "capslock": "Caps_Lock", "delete": "Delete",
+    "pageup": "Page_Up", "pagedown": "Page_Down", "insert": "Insert",
+    "left_bracket": "bracketleft", "right_bracket": "bracketright",
+    **{name: name.title() for name in ("left", "right", "up", "down", "home", "end")},
+    **{f"f{i}": f"F{i}" for i in range(1, 13)},
+}
 
 
-def _run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        args,
-        capture_output=True,
-        check=False,
-        timeout=kwargs.pop("timeout", 10),
-        **kwargs,
-    )
+def _run(args: list[str], *, timeout: int = 10, **kwargs: Any) -> subprocess.CompletedProcess:
+    if not shutil.which(args[0]):
+        raise OSError(f"{args[0]} is not installed")
+    try:
+        result = subprocess.run(args, capture_output="stdout" not in kwargs,
+                                check=False, timeout=timeout, **kwargs)
+    except subprocess.SubprocessError:
+        raise OSError(f"{args[0]} failed or timed out") from None
+    if result.returncode:
+        raise OSError(f"{args[0]} exited with status {result.returncode}")
+    return result
 
 
 class LinuxPlatform:
@@ -110,292 +141,223 @@ class LinuxPlatform:
 
     def __init__(self, *, dry_run: bool = False, **_: Any):
         self.dry_run = dry_run
-        self._has_ydotool = shutil.which("ydotool") is not None
-        self._has_xdotool = shutil.which("xdotool") is not None
-        self._has_grim = shutil.which("grim") is not None
-        self._has_x11 = bool(os.environ.get("DISPLAY"))
-        self.capabilities = PlatformCapabilities(
-            name="linux",
-            symbolic_hotkeys=False,
-            confirm=True,
-            local_mac=False,
-            ink=True,
-            drawings=True,
-            screenshots=self._has_grim
-            or shutil.which("import") is not None
-            or shutil.which("scrot") is not None,
-            key_names=tuple(KEY_CODES_YDOTOOL),
-            can_key_text=True,
-        )
+        session = os.environ.get("XDG_SESSION_TYPE", "").lower()
+        wayland = bool(os.environ.get("WAYLAND_DISPLAY"))
+        self._wayland = session == "wayland" or (session != "x11" and wayland)
+        self._connected = wayland if self._wayland else bool(os.environ.get("DISPLAY"))
+        self._input = "ydotool" if self._wayland else "xdotool"
+        self._text = "wtype" if self._wayland else "xdotool"
+        self._geometry = "hyprctl" if self._wayland else "xrandr"
+        if not dry_run and not self._wayland and not shutil.which("xrandr"):
+            self._geometry = "xdotool"
         self._events: list[tuple] = []
-        self._x = 0.0
-        self._y = 0.0
+        self._x = self._y = 0.0
+        live = not dry_run and self._connected
+        self.capabilities = PlatformCapabilities(
+            name=self.name, symbolic_hotkeys=False, confirm=False, local_mac=False,
+            screenshots=live and bool(shutil.which(self._geometry)) and bool(
+                shutil.which("grim") if self._wayland else shutil.which("import") or shutil.which("scrot")
+            ),
+            key_names=tuple(KEY_CODES_YDOTOOL) if dry_run or live and shutil.which(self._input) else (),
+            can_key_text=dry_run or live and bool(shutil.which(self._text)),
+        )
 
-    # Displays
-    def _wayland_outputs(self) -> list[DisplayInfo]:
-        if self._has_grim:
-            try:
-                out = _run(["hyprctl", "monitors", "-j"])
-                if out.returncode == 0:
-                    monitors = json.loads(out.stdout)
-                    result = []
-                    for i, m in enumerate(monitors):
-                        result.append(
-                            DisplayInfo(
-                                id=str(m.get("name", i)),
-                                x=float(m.get("x", 0)),
-                                y=float(m.get("y", 0)),
-                                width=float(m.get("width", 1920)),
-                                height=float(m.get("height", 1080)),
-                                primary=i == 0,
-                                name=str(m.get("name", "")),
-                            )
-                        )
-                    if result:
-                        return result
-            except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
-                pass
-        return [DisplayInfo(id="main", x=0, y=0, width=1920, height=1080, primary=True)]
-
-    def _xrandr_outputs(self) -> list[DisplayInfo]:
-        try:
-            out = _run(["xrandr", "--query"])
-            if out.returncode != 0:
-                raise OSError
-            displays: list[DisplayInfo] = []
-            import re
-
-            for line in out.stdout.decode("utf-8", "replace").splitlines():
-                m = re.match(
-                    r"(\S+) connected(?: primary)? (\d+)x(\d+)\+(\d+)\+(\d+)", line
-                )
-                if m:
-                    name, w, h, x, y = m.groups()
-                    displays.append(
-                        DisplayInfo(
-                            id=name,
-                            x=float(x),
-                            y=float(y),
-                            width=float(w),
-                            height=float(h),
-                            primary=" primary " in line
-                            or bool(displays is not None and not displays),
-                        )
-                    )
-            if displays:
-                displays[0].primary = True
-                return displays
-        except (OSError, subprocess.SubprocessError):
-            pass
-        return [DisplayInfo(id="main", x=0, y=0, width=1920, height=1080, primary=True)]
+    def _require_session(self) -> None:
+        if not self._connected:
+            raise OSError("No active Wayland or X11 display")
 
     def displays(self) -> list[DisplayInfo]:
-        wayland = (
-            os.environ.get("WAYLAND_DISPLAY")
-            or os.environ.get("XDG_SESSION_TYPE") == "wayland"
-        )
-        if wayland and shutil.which("hyprctl"):
-            return self._wayland_outputs()
-        if self._has_x11:
-            return self._xrandr_outputs()
-        return [DisplayInfo(id="main", x=0, y=0, width=1920, height=1080, primary=True)]
+        if self.dry_run:
+            return [DisplayInfo("main", 0, 0, 1920, 1080, True)]
+        self._require_session()
+        if self._wayland:
+            monitors = json.loads(_run(["hyprctl", "-j", "monitors"]).stdout)
+            result = []
+            try:
+                for m in monitors:
+                    w, h, scale = m["width"], m["height"], m["scale"]
+                    if min(w, h, scale) <= 0:
+                        raise ValueError("Invalid monitor geometry")
+                    if m.get("transform", 0) % 2:
+                        w, h = h, w
+                    result.append(DisplayInfo(m["name"], m["x"], m["y"], round(w / scale),
+                                              round(h / scale), not result))
+            except (KeyError, TypeError) as exc:
+                raise OSError("Invalid Hyprland monitor data") from exc
+            if not result:
+                raise OSError("No active Hyprland monitors")
+            return result
+        if self._geometry == "xdotool":
+            w, h = map(int, _run(["xdotool", "getdisplaygeometry"]).stdout.split())
+            return [DisplayInfo("main", 0, 0, w, h, True)]
+        query = _run(["xrandr", "--query"]).stdout.decode()
+        displays = []
+        screen = re.search(r"current (\d+) x (\d+)", query)
+        if screen:
+            displays.append(DisplayInfo("main", 0, 0, *map(int, screen.groups()), primary=True))
+        for name, w, h, x, y in re.findall(
+            r"^(\S+) connected(?: primary)? (\d+)x(\d+)([+-]\d+)([+-]\d+)", query, re.MULTILINE
+        ):
+            displays.append(DisplayInfo(name, int(x), int(y), int(w), int(h), not displays))
+        if not displays:
+            raise OSError("xrandr returned no active display")
+        return displays
+
+    def _display(self, display_id: str = "") -> DisplayInfo:
+        displays = self.displays()
+        if display_id in ("", "main", "0"):
+            return displays[0]
+        for display in displays:
+            if display.id == display_id:
+                return display
+        raise ValueError("Unknown display")
 
     def picture(self, display_id: str = "") -> Picture:
-        ds = self.displays()
-        d = next((d for d in ds if d.id == display_id), None) or next(
-            (d for d in ds if d.primary), ds[0]
-        )
-        return d.picture()
+        return self._display(display_id).picture()
 
     def screenshot(self, display_id: str = "") -> Screenshot:
-        pic = self.picture(display_id)
-        png = b""
+        display = self._display(display_id)
+        return self._capture(display, (0, 0, display.width, display.height))
+
+    def screenshot_region(self, region) -> Screenshot:
+        return self._capture(self._display(), region)
+
+    def _capture(self, display: DisplayInfo, region) -> Screenshot:
+        if self.dry_run:
+            raise OSError("No screenshot available in dry run")
+        x, y, w, h = capture_rect(display, region)
+        if self._wayland:
+            tool = "grim"
+            png = _run([tool, "-s", "1", "-g", f"{x},{y} {w}x{h}", "-"], timeout=15).stdout
+        elif shutil.which("import"):
+            tool = "import"
+            args = [tool, "-window", "root", "-crop", f"{w}x{h}{x:+}{y:+}", "png:-"]
+            png = _run(args, timeout=15).stdout
+        else:
+            tool = "scrot"
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "capture.png"
+                _run([tool, "-a", f"{x},{y},{w},{h}", str(path)], timeout=15)
+                png = path.read_bytes()
+        return Screenshot(Picture(w, h), checked_png(png, w, h), display.id, tool)
+
+    def _send(self, *args: str) -> None:
         if not self.dry_run:
-            if self._has_grim:
-                args = ["grim", "-"]
-                if display_id and display_id not in ("main", "0"):
-                    args.insert(1, "-o")
-                    args.insert(2, display_id)
-                out = _run(args, timeout=15)
-                if out.returncode == 0:
-                    png = out.stdout
-            elif shutil.which("import"):
-                out = _run(["import", "-window", "root", "png:-"], timeout=15)
-                if out.returncode == 0:
-                    png = out.stdout
-            elif shutil.which("scrot"):
-                tmp = "/tmp/scubadive-shot.png"
-                out = _run(["scrot", tmp], timeout=15)
-                if out.returncode == 0:
-                    try:
-                        png = open(tmp, "rb").read()
-                    finally:
-                        try:
-                            os.unlink(tmp)
-                        except OSError:
-                            pass
-        return Screenshot(
-            picture=pic,
-            png=png,
-            display_id=display_id or "main",
-            source="grim" if self._has_grim else "x11",
-        )
+            self._require_session()
+            _run([self._input, *args])
 
-    # Input helpers
-    def _ydo(self, *args: str) -> None:
-        if self.dry_run or not self._has_ydotool:
-            return
-        _run(["ydotool", *args])
-
-    def _xdo(self, *args: str) -> None:
-        if self.dry_run or not self._has_xdotool:
-            return
-        _run(["xdotool", *args])
-
-    # Pointer
     def pointer(self) -> PointerState:
-        if self._has_xdotool and not self.dry_run:
-            out = _run(["xdotool", "getmouselocation", "--shell"])
-            if out.returncode == 0:
-                vals = dict(
-                    line.split("=", 1)
-                    for line in out.stdout.decode().splitlines()
-                    if "=" in line
-                )
-                try:
-                    return PointerState(
-                        float(vals.get("X", 0)),
-                        float(vals.get("Y", 0)),
-                        vals.get("SCREEN", "0"),
-                    )
-                except ValueError:
-                    pass
-        return PointerState(self._x, self._y, "main")
+        if self.dry_run:
+            return PointerState(self._x, self._y, "main")
+        self._require_session()
+        if self._wayland:
+            data = json.loads(_run(["hyprctl", "-j", "cursorpos"]).stdout)
+            d = self._display()
+            if not isinstance(data, dict) or not {"x", "y"} <= data.keys():
+                raise OSError("Hyprland returned no pointer location")
+            return PointerState(float(data["x"]) - d.x, float(data["y"]) - d.y, d.id)
+        out = _run(["xdotool", "getmouselocation", "--shell"])
+        coords = dict(line.split("=", 1) for line in out.stdout.decode().splitlines() if "=" in line)
+        if not {"X", "Y"} <= coords.keys():
+            raise OSError("xdotool returned no pointer location")
+        return PointerState(float(coords["X"]), float(coords["Y"]), "main")
 
     def move_to(self, x: float, y: float, duration_ms: float = 0.0) -> None:
-        self._events.append(("move", x, y, duration_ms))
-        self._x, self._y = x, y
-        if self._has_ydotool:
-            self._ydo("mousemove", "--absolute", "-x", str(int(x)), "-y", str(int(y)))
+        if self._wayland and not self.dry_run:
+            d = self._display()
+            result = _run(["hyprctl", "dispatch", "movecursor", str(int(x + d.x)), str(int(y + d.y))])
+            if result.stdout.strip() != b"ok":
+                raise OSError("Hyprland rejected the pointer move")
         else:
-            self._xdo("mousemove", "--sync", str(int(x)), str(int(y)))
+            self._send("mousemove", str(int(x)), str(int(y)))
+        self._x, self._y = x, y
+        self._events.append(("move", x, y, duration_ms))
+
+    def _button(self, action: str, button: str) -> None:
+        if self._wayland:
+            flag = {"mousedown": 0x40, "mouseup": 0x80, "click": 0xC0}[action]
+            code = {"left": 0, "right": 1, "middle": 2}[button]
+            self._send("click", f"0x{flag | code:02X}")
+        else:
+            self._send(action, {"left": "1", "right": "3", "middle": "2"}[button])
 
     def click(self, button: str = "left", count: int = 1) -> None:
-        self._events.append(("click", button, count))
-        code = {"left": "0xC0", "right": "0xC1", "middle": "0xC2"}[button]
         for _ in range(count):
-            if self._has_ydotool:
-                self._ydo("click", "--", code)
-            else:
-                self._xdo(
-                    "click",
-                    "--repeat",
-                    "1",
-                    {"left": "1", "right": "3", "middle": "2"}[button],
-                )
+            self._button("click", button)
+        self._events.append(("click", button, count))
 
     def mouse_down(self, button: str = "left") -> None:
+        self._button("mousedown", button)
         self._events.append(("mouse_down", button))
-        code = {"left": "0x40", "right": "0x41", "middle": "0x42"}[button]
-        if self._has_ydotool:
-            self._ydo("mousedown", code)
-        else:
-            self._xdo("mousedown", {"left": "1", "right": "3", "middle": "2"}[button])
 
     def mouse_up(self, button: str = "left") -> None:
+        self._button("mouseup", button)
         self._events.append(("mouse_up", button))
-        code = {"left": "0x80", "right": "0x81", "middle": "0x82"}[button]
-        if self._has_ydotool:
-            self._ydo("mouseup", code)
-        else:
-            self._xdo("mouseup", {"left": "1", "right": "3", "middle": "2"}[button])
 
     def scroll(self, dy: int, dx: int = 0) -> None:
+        if self._wayland and not self.dry_run:
+            raise OSError("Wayland wheel scrolling is unsupported")
+        # X11 has discrete wheel buttons, not pixel deltas.
+        for delta, positive, negative in ((dy, "4", "5"), (dx, "7", "6")):
+            if delta:
+                ticks = (abs(delta) + 59) // 60
+                self._send("click", "--repeat", str(ticks), positive if delta > 0 else negative)
         self._events.append(("scroll", dy, dx))
-        if self._has_ydotool:
-            if dy:
-                self._ydo("mousemove_relative", "--y", str(-dy))
-            if dx:
-                self._ydo("mousemove_relative", "--x", str(dx))
+
+    def _keys(self, keys: list[str], down: bool) -> None:
+        names = [k.lower() for k in keys]
+        for key in names:
+            if key not in KEY_CODES_YDOTOOL:
+                raise ValueError(f"Unsupported key {key!r}. Use text for literal text.")
+        if self._wayland:
+            self._send("key", *(f"{KEY_CODES_YDOTOOL[k]}:{int(down)}" for k in names))
         else:
-            if dy:
-                self._xdo(
-                    "click", "--repeat", str(abs(dy) // 60 + 1), "4" if dy > 0 else "5"
-                )
-
-    # Keyboard
-
-    def _code(self, key: str) -> int:
-        low = key.lower()
-        if low in KEY_CODES_YDOTOOL:
-            return KEY_CODES_YDOTOOL[low]
-        if len(low) == 1 and low.isalpha():
-            return KEY_CODES_YDOTOOL[low]
-        raise ValueError(
-            f"key {key!r} is unavailable in the current keyboard layout. Use text for literal text."
-        )
+            self._send("keydown" if down else "keyup", *(X_KEYS.get(k, k) for k in names))
 
     def key_down(self, key: str, modifiers: list[str] | None = None) -> None:
+        self._keys([*(modifiers or []), key], True)
         self._events.append(("key_down", key, tuple(modifiers or [])))
-        if self._has_ydotool:
-            self._ydo("key", f"{self._code(key)}:1")
-        else:
-            for m in modifiers or []:
-                self._xdo("keydown", m)
-            self._xdo("keydown", key.lower())
 
     def key_up(self, key: str, modifiers: list[str] | None = None) -> None:
+        self._keys([key, *reversed(modifiers or [])], False)
         self._events.append(("key_up", key, tuple(modifiers or [])))
-        if self._has_ydotool:
-            self._ydo("key", f"{self._code(key)}:0")
-        else:
-            self._xdo("keyup", key.lower())
-            for m in reversed(modifiers or []):
-                self._xdo("keyup", m)
 
     def type_text(self, text: str) -> None:
+        if not self.dry_run:
+            self._require_session()
+            if self._wayland:
+                _run(["wtype", "-"], input=text.encode())
+            else:
+                self._send("type", "--delay", "5", "--", text)
         self._events.append(("type_text", text))
-        if self._has_ydotool:
-            self._ydo("type", "--", text)
-        else:
-            self._xdo("type", "--delay", "5", "--", text)
 
     def symbolic_hotkey(self, name: str) -> None:
-        """Linux has no Carbon symbolic hotkeys; map the common ones."""
+        if not self.dry_run:
+            raise OSError("Symbolic hotkeys are unsupported on Linux")
         self._events.append(("symbolic_hotkey", name))
-        combos = {
-            "spotlight": ["super", "space"],
-            "show_desktop": ["super", "d"],
-            "space_left": ["super", "ctrl", "left"],
-            "space_right": ["super", "ctrl", "right"],
-        }
-        if name in combos and self._has_xdotool:
-            self._xdo("key", "--clearmodifiers", "+".join(combos[name]))
-        elif name in combos and self._has_ydotool:
-            events = [f"{self._code(k)}:1" for k in combos[name]]
-            events += [f"{self._code(k)}:0" for k in reversed(combos[name])]
-            self._ydo("key", "--", " ".join(events))
 
-    def set_clipboard(self, text: str) -> None:
-        self._events.append(("clipboard", text))
+    def _copy(self, data: bytes, image: bool = False) -> None:
         if self.dry_run:
             return
-        for tool, args in (
-            ("wl-copy", []),
-            ("xclip", ["-selection", "clipboard"]),
-            ("xsel", ["--clipboard", "--input"]),
-        ):
-            if shutil.which(tool):
-                try:
-                    subprocess.run(
-                        [tool, *args],
-                        input=text.encode("utf-8"),
-                        check=False,
-                        timeout=5,
-                    )
-                except (OSError, subprocess.SubprocessError):
-                    pass
-                return
+        self._require_session()
+        if self._wayland:
+            args = ["wl-copy", "--type", "image/png"] if image else ["wl-copy"]
+        elif image or shutil.which("xclip"):
+            args = ["xclip", "-selection", "clipboard"]
+            if image:
+                args += ["-t", "image/png"]
+        else:
+            args = ["xsel", "--clipboard", "--input"]
+        # Clipboard owners can outlive the parent and inherit its pipes.
+        _run(args, input=data, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def set_clipboard(self, text: str) -> None:
+        self._copy(text.encode())
+        self._events.append(("clipboard", text))
+
+    def set_clipboard_image(self, shot: Screenshot) -> None:
+        shot.require_png()
+        self._copy(shot.png, image=True)
 
     def sleep_ms(self, ms: float) -> None:
         self._events.append(("sleep", ms))

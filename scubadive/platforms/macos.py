@@ -1,17 +1,16 @@
-"""macOS desktop backend.
-
-Uses the native Quartz APIs through PyObjC when installed, otherwise falls
-back to shell tools (screencapture, osascript, pbcopy) and records input
-actions so the executor still works on a headless/Mac-without-PyObjC box.
-"""
+"""macOS desktop input via Quartz and point-based screencapture rectangles."""
 
 from __future__ import annotations
 
-import subprocess
+import shutil
+import tempfile
 import time
-from typing import Any, Optional
+from importlib import import_module
+from pathlib import Path
+from typing import Any
 
-from .base import DisplayInfo, PlatformCapabilities, PointerState, Screenshot
+from .base import DisplayInfo, PlatformCapabilities, PointerState, Screenshot, capture_rect, checked_png
+from .linux import _run
 from ..geometry import Picture
 
 # macOS ANSI virtual key codes (US layout) for common named keys.
@@ -71,6 +70,7 @@ KEY_CODES = {
     "escape": 53,
     "delete": 117,
     "home": 115,
+    "end": 119,
     "pageup": 116,
     "pagedown": 121,
     "left": 123,
@@ -113,26 +113,14 @@ MODIFIER_FLAGS = {
     "right_cmd": 1 << 20,
     "right_command": 1 << 20,
 }
-SYMBOLIC_HOTKEY_CODES = {
-    "spotlight": 65,
-    "spotlight_window": 64,
-    "mission_control": 32,
-    "application_windows": 32,
-    "show_desktop": 36,
-    "space_left": 123,
-    "space_right": 124,
-    "next_input_source": 61,
-    "previous_input_source": 60,
-}
 
 
 def _have_quartz() -> bool:
     try:
-        import Quartz  # noqa: F401
-
-        return True
-    except Exception:
+        import_module("Quartz")
+    except (ImportError, OSError):
         return False
+    return True
 
 
 class MacOSPlatform:
@@ -140,296 +128,206 @@ class MacOSPlatform:
 
     def __init__(self, *, dry_run: bool = False, **_: Any):
         self.dry_run = dry_run
-        self.capabilities = PlatformCapabilities(
-            name="macos",
-            symbolic_hotkeys=True,
-            confirm=True,
-            local_mac=True,
-            ink=True,
-            drawings=True,
-            screenshots=True,
-            key_names=tuple(KEY_CODES),
-            can_key_text=True,
-        )
         self._events: list[tuple] = []
+        self._buttons: list[str] = []
+        self._modifiers: set[str] = set()
+        self._x = self._y = 0.0
+        self._available = not dry_run and _have_quartz()
+        self.capabilities = PlatformCapabilities(
+            name=self.name, symbolic_hotkeys=False, confirm=True, local_mac=True,
+            screenshots=self._available and bool(shutil.which("screencapture")),
+            key_names=tuple(KEY_CODES) if self._available or dry_run else (),
+            can_key_text=self._available or dry_run,
+        )
 
-    # Displays and picture
+    def _quartz(self, *, post: bool = False):
+        if not self._available:
+            raise OSError("macOS requires PyObjC Quartz")
+        quartz = import_module("Quartz")
+
+        if post and not quartz.CGPreflightPostEventAccess():
+            raise PermissionError("macOS denied Accessibility access for input")
+        return quartz
+
     def displays(self) -> list[DisplayInfo]:
-        if _have_quartz():
-            import Quartz
+        if self.dry_run:
+            return [DisplayInfo("main", 0, 0, 1920, 1080, True)]
+        q = self._quartz()
+        err, display_ids, count = q.CGGetActiveDisplayList(16, None, None)
+        if err or not count:
+            raise OSError("Quartz could not enumerate active displays")
+        main = q.CGMainDisplayID()
+        result = []
+        for did in display_ids[:count]:
+            bounds = q.CGDisplayBounds(did)
+            result.append(DisplayInfo(str(did), bounds.origin.x, bounds.origin.y,
+                                      bounds.size.width, bounds.size.height, did == main))
+        return result
 
-            err, display_ids, count = Quartz.CGGetActiveDisplayList(16, None, None)
-            out = []
-            main = Quartz.CGMainDisplayID()
-            for did in display_ids[:count]:
-                bounds = Quartz.CGDisplayBounds(did)
-                out.append(
-                    DisplayInfo(
-                        id=str(did),
-                        x=float(bounds.origin.x),
-                        y=float(bounds.origin.y),
-                        width=float(bounds.size.width),
-                        height=float(bounds.size.height),
-                        primary=did == main,
-                    )
-                )
-            if out:
-                return out
-        try:
-            out = subprocess.run(
-                ["system_profiler", "SPDisplaysDataType", "-json"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )
-            if out.returncode == 0 and out.stdout:
-                import json
-
-                data = json.loads(out.stdout)
-                displays = []
-                for gpu in data.get("SPDisplaysDataType", []):
-                    for i, d in enumerate(gpu.get("spdisplays_ndrvs", [])):
-                        res = str(d.get("_spdisplays_resolution", "1920 x 1080"))
-                        try:
-                            w, h = (
-                                float(part.strip().split(" ")[0])
-                                for part in res.split("@")[0].split("x")
-                            )
-                        except Exception:
-                            w, h = 1920.0, 1080.0
-                        displays.append(
-                            DisplayInfo(
-                                id=str(i + 1),
-                                x=0.0,
-                                y=0.0,
-                                width=w,
-                                height=h,
-                                primary=i == 0,
-                            )
-                        )
-                if displays:
-                    return displays
-        except (OSError, subprocess.SubprocessError):
-            pass
-        return [DisplayInfo(id="main", x=0, y=0, width=1920, height=1080, primary=True)]
+    def _display(self, display_id: str = "") -> DisplayInfo:
+        for d in self.displays():
+            if d.id == display_id or (display_id in ("", "main") and d.primary):
+                return d
+        raise ValueError("Unknown display")
 
     def picture(self, display_id: str = "") -> Picture:
-        d = next((d for d in self.displays() if d.id == display_id), None) or next(
-            (d for d in self.displays() if d.primary), self.displays()[0]
-        )
-        return d.picture()
+        return self._display(display_id).picture()
 
     def screenshot(self, display_id: str = "") -> Screenshot:
-        pic = self.picture(display_id)
-        png = b""
-        if not self.dry_run:
-            args = ["screencapture", "-x", "-t", "png"]
-            if display_id and display_id.isdigit():
-                args += ["-D", display_id]
-            proc = subprocess.run(args, capture_output=True, check=False, timeout=15)
-            if proc.returncode == 0:
-                png = proc.stdout
-        return Screenshot(
-            picture=pic,
-            png=png,
-            display_id=display_id or "main",
-            source="screencapture",
-        )
+        display = self._display(display_id)
+        return self._capture(display, (0, 0, display.width, display.height))
 
-    # Pointer
+    def screenshot_region(self, region) -> Screenshot:
+        return self._capture(self._display(), region)
+
+    def _capture(self, display: DisplayInfo, region) -> Screenshot:
+        if self.dry_run:
+            raise OSError("No screenshot available in dry run")
+        q = self._quartz()
+        if not q.CGPreflightScreenCaptureAccess():
+            raise PermissionError("macOS denied Screen Recording access")
+        x, y, w, h = capture_rect(display, region)
+        mode = q.CGDisplayCopyDisplayMode(int(display.id))
+        if mode is None:
+            raise OSError("Quartz could not determine display scale")
+        # The command takes points. Retina PNGs contain backing pixels.
+        pw = round(w * q.CGDisplayModeGetPixelWidth(mode) / display.width)
+        ph = round(h * q.CGDisplayModeGetPixelHeight(mode) / display.height)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "capture.png"
+            _run(["screencapture", "-x", "-t", "png", f"-R{x},{y},{w},{h}", str(path)], timeout=15)
+            png = checked_png(path.read_bytes(), pw, ph)
+        return Screenshot(Picture(w, h), png, display.id, "screencapture")
+
     def pointer(self) -> PointerState:
-        if _have_quartz():
-            import Quartz
+        if self.dry_run:
+            return PointerState(self._x, self._y, "main")
+        q = self._quartz()
+        loc = q.CGEventGetLocation(q.CGEventCreate(None))
+        return PointerState(float(loc.x), float(loc.y), "main")
 
-            loc = Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
-            return PointerState(float(loc.x), float(loc.y), "main")
-        return PointerState(0.0, 0.0, "main")
+    def _mouse(self, button: str, action: str, point=None, count: int = 1) -> None:
+        if self.dry_run:
+            return
+        q = self._quartz(post=True)
+        side, code = {
+            "left": ("Left", q.kCGMouseButtonLeft),
+            "right": ("Right", q.kCGMouseButtonRight),
+            "middle": ("Other", q.kCGMouseButtonCenter),
+        }[button]
+        kind = q.kCGEventMouseMoved if action == "Moved" else getattr(q, f"kCGEvent{side}Mouse{action}")
+        if point is None:
+            point = q.CGEventGetLocation(q.CGEventCreate(None))
+        event = q.CGEventCreateMouseEvent(None, kind, point, code)
+        if event is None:
+            raise OSError("Quartz could not create a mouse event")
+        if action in ("Down", "Up"):
+            q.CGEventSetIntegerValueField(event, q.kCGMouseEventClickState, count)
+        q.CGEventPost(q.kCGHIDEventTap, event)
 
     def move_to(self, x: float, y: float, duration_ms: float = 0.0) -> None:
+        if self._buttons:
+            self._mouse(self._buttons[-1], "Dragged", (x, y))
+        else:
+            self._mouse("left", "Moved", (x, y))
+        self._x, self._y = x, y
         self._events.append(("move", x, y, duration_ms))
-        if self.dry_run:
-            return
-        if _have_quartz():
-            import Quartz
-
-            event = Quartz.CGEventCreateMouseEvent(
-                None, Quartz.kCGEventMouseMoved, (x, y), Quartz.kCGMouseButtonLeft
-            )
-            Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
-            return
-        self._osascript(
-            f'tell application "System Events" to set the mouse location to {{{int(x)}, {int(y)}}}'
-        )
 
     def click(self, button: str = "left", count: int = 1) -> None:
+        for i in range(1, count + 1):
+            self._mouse(button, "Down", count=i)
+            self._mouse(button, "Up", count=i)
         self._events.append(("click", button, count))
-        if self.dry_run:
-            return
-        if _have_quartz():
-            import Quartz
-
-            down, up = {
-                "left": (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp),
-                "right": (Quartz.kCGEventRightMouseDown, Quartz.kCGEventRightMouseUp),
-                "middle": (Quartz.kCGEventOtherMouseDown, Quartz.kCGEventOtherMouseUp),
-            }[button]
-            loc = Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
-            btn = {
-                "left": Quartz.kCGMouseButtonLeft,
-                "right": Quartz.kCGMouseButtonRight,
-                "middle": Quartz.kCGMouseButtonCenter,
-            }[button]
-            for _ in range(count):
-                for kind in (down, up):
-                    ev = Quartz.CGEventCreateMouseEvent(None, kind, loc, btn)
-                    Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
 
     def mouse_down(self, button: str = "left") -> None:
+        self._mouse(button, "Down")
+        self._buttons.append(button)
         self._events.append(("mouse_down", button))
-        if self.dry_run:
-            return
-        if _have_quartz():
-            import Quartz
-
-            ev = Quartz.CGEventCreateMouseEvent(
-                None,
-                Quartz.kCGEventLeftMouseDown,
-                Quartz.CGEventGetLocation(Quartz.CGEventCreate(None)),
-                Quartz.kCGMouseButtonLeft,
-            )
-            Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
 
     def mouse_up(self, button: str = "left") -> None:
+        self._mouse(button, "Up")
+        if button in self._buttons:
+            self._buttons.remove(button)
         self._events.append(("mouse_up", button))
-        if self.dry_run:
-            return
-        if _have_quartz():
-            import Quartz
-
-            ev = Quartz.CGEventCreateMouseEvent(
-                None,
-                Quartz.kCGEventLeftMouseUp,
-                Quartz.CGEventGetLocation(Quartz.CGEventCreate(None)),
-                Quartz.kCGMouseButtonLeft,
-            )
-            Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
 
     def scroll(self, dy: int, dx: int = 0) -> None:
+        if not self.dry_run:
+            q = self._quartz(post=True)
+            event = q.CGEventCreateScrollWheelEvent(None, q.kCGScrollEventUnitPixel, 2, int(dy), int(dx))
+            if event is None:
+                raise OSError("Quartz could not create a wheel event")
+            q.CGEventPost(q.kCGHIDEventTap, event)
         self._events.append(("scroll", dy, dx))
-        if self.dry_run:
-            return
-        if _have_quartz():
-            import Quartz
 
-            ev = Quartz.CGEventCreateScrollWheelEvent(
-                None, Quartz.kCGScrollEventUnitPixel, 2, int(dy), int(dx)
-            )
-            Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
-
-    # Keyboard
-    def _key_code(self, key: str) -> int:
-        low = key.lower()
-        if low in KEY_CODES:
-            return KEY_CODES[low]
-        if len(key) == 1:
-            # Best-effort: use CGEventCreateKeyboardEvent with 0 and set unicode.
-            return 0
-        raise ValueError(
-            f"key {key!r} is unavailable in the current keyboard layout. Use text for literal text."
-        )
+    def _key(self, key: str, modifiers: list[str] | None, down: bool) -> None:
+        key = key.lower()
+        if key not in KEY_CODES:
+            raise ValueError(f"Unsupported key {key!r}. Use text for literal text.")
+        held = self._modifiers.copy()
+        if key in MODIFIER_FLAGS:
+            if down:
+                held.add(key)
+            else:
+                held.discard(key)
+        flags = 0
+        for name in [*held, *(modifiers or [])]:
+            if name.lower() not in MODIFIER_FLAGS:
+                raise ValueError(f"Unsupported modifier {name!r}")
+            flags |= MODIFIER_FLAGS[name.lower()]
+        if not self.dry_run:
+            q = self._quartz(post=True)
+            event = q.CGEventCreateKeyboardEvent(None, KEY_CODES[key], down)
+            if event is None:
+                raise OSError("Quartz could not create a keyboard event")
+            q.CGEventSetFlags(event, flags)
+            q.CGEventPost(q.kCGHIDEventTap, event)
+        self._modifiers = held
 
     def key_down(self, key: str, modifiers: list[str] | None = None) -> None:
+        self._key(key, modifiers, True)
         self._events.append(("key_down", key, tuple(modifiers or [])))
-        if self.dry_run:
-            return
-        if _have_quartz():
-            import Quartz
-
-            code = self._key_code(key)
-            flags = 0
-            for m in modifiers or []:
-                flags |= MODIFIER_FLAGS.get(m.lower(), 0)
-            ev = Quartz.CGEventCreateKeyboardEvent(None, code, True)
-            Quartz.CGEventSetFlags(ev, flags)
-            Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
 
     def key_up(self, key: str, modifiers: list[str] | None = None) -> None:
+        self._key(key, modifiers, False)
         self._events.append(("key_up", key, tuple(modifiers or [])))
-        if self.dry_run:
-            return
-        if _have_quartz():
-            import Quartz
-
-            code = self._key_code(key)
-            flags = 0
-            for m in modifiers or []:
-                flags |= MODIFIER_FLAGS.get(m.lower(), 0)
-            ev = Quartz.CGEventCreateKeyboardEvent(None, code, False)
-            Quartz.CGEventSetFlags(ev, flags)
-            Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
 
     def type_text(self, text: str) -> None:
-        self._events.append(("type_text", text))
-        if self.dry_run:
-            return
-        if _have_quartz():
-            import Quartz
-
+        if not self.dry_run:
+            q = self._quartz(post=True)
             for ch in text:
-                down = Quartz.CGEventCreateKeyboardEvent(None, 0, True)
-                up = Quartz.CGEventCreateKeyboardEvent(None, 0, False)
-                Quartz.CGEventKeyboardSetUnicodeString(down, len(ch), ch)
-                Quartz.CGEventKeyboardSetUnicodeString(up, len(ch), ch)
-                Quartz.CGEventPost(Quartz.kCGHIDEventTap, down)
-                Quartz.CGEventPost(Quartz.kCGHIDEventTap, up)
-            return
-        self._osascript(
-            'tell application "System Events" to keystroke ' + _applescript_quote(text)
-        )
+                units = len(ch.encode("utf-16-le")) // 2
+                for down in (True, False):
+                    event = q.CGEventCreateKeyboardEvent(None, 0, down)
+                    if event is None:
+                        raise OSError("Quartz could not create a text event")
+                    q.CGEventKeyboardSetUnicodeString(event, units, ch)
+                    q.CGEventPost(q.kCGHIDEventTap, event)
+        self._events.append(("type_text", text))
 
     def symbolic_hotkey(self, name: str) -> None:
+        if not self.dry_run:
+            raise OSError("macOS symbolic hotkey bindings are unavailable")
         self._events.append(("symbolic_hotkey", name))
-        if self.dry_run:
-            return
-        if _have_quartz():
-            import Quartz
-
-            code = SYMBOLIC_HOTKEY_CODES.get(name)
-            if code is not None:
-                for is_down in (True, False):
-                    ev = Quartz.CGEventCreateKeyboardEvent(None, code, is_down)
-                    Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
-
-    # Clipboard and sleep
 
     def set_clipboard(self, text: str) -> None:
+        if not self.dry_run:
+            _run(["pbcopy"], input=text.encode(), timeout=5)
         self._events.append(("clipboard", text))
-        if self.dry_run:
-            return
-        subprocess.run(["pbcopy"], input=text.encode("utf-8"), check=False, timeout=5)
 
     def set_clipboard_image(self, shot: Screenshot) -> None:
-        if shot.png and not self.dry_run:
-            subprocess.run(["pbcopy"], input=shot.png, check=False, timeout=5)
+        if self.dry_run:
+            return
+        shot.require_png()
+        try:
+            appkit = import_module("AppKit")
+        except ImportError as exc:
+            raise OSError("Image clipboard requires PyObjC AppKit") from exc
+        board = appkit.NSPasteboard.generalPasteboard()
+        board.clearContents()
+        if not board.setData_forType_(shot.png, appkit.NSPasteboardTypePNG):
+            raise OSError("macOS could not write the PNG to the clipboard")
 
     def sleep_ms(self, ms: float) -> None:
         self._events.append(("sleep", ms))
         if not self.dry_run and ms > 0:
             time.sleep(ms / 1000.0)
-
-    @staticmethod
-    def _osascript(script: str) -> None:
-        try:
-            subprocess.run(
-                ["osascript", "-e", script],
-                capture_output=True,
-                check=False,
-                timeout=10,
-            )
-        except (OSError, subprocess.SubprocessError):
-            pass
-
-
-def _applescript_quote(text: str) -> str:
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'

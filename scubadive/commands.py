@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import shlex
 from dataclasses import dataclass, field
-from typing import Iterable, Optional
+from typing import Optional
 
 from .geometry import (
     Picture,
@@ -214,7 +214,7 @@ def _parse_duration_ms(tokens: list[str], i: int) -> tuple[float, int]:
 
 
 def _parse_move(toks: list[str], raw: str) -> Command:
-    if len(toks) < 2:
+    if len(toks) not in (2, 3):
         raise CommandError("Use move X,Y [SPEED].")
     try:
         mode, x, y = parse_coord_pair(toks[1])
@@ -272,7 +272,7 @@ def _parse_drag(toks: list[str], raw: str) -> Command:
                 cmd.speed = parse_speed(t)
             except ValueError as exc:
                 raise CommandError(
-                    f"For remote drags, hold the mouse button, move through intermediate waypoints, then release."
+                    "For remote drags, hold the mouse button, move through intermediate waypoints, then release."
                 ) from exc
         i += 1
     if len(cmd.points) < 2:
@@ -334,7 +334,7 @@ def _parse_press(toks: list[str], raw: str) -> Command:
 
 def _parse_hold(toks: list[str], raw: str) -> Command:
     cmd = Command("hold", raw=raw)
-    if len(toks) < 2:
+    if len(toks) != 2 and not (len(toks) == 3 and toks[1].lower() == "mouse"):
         raise CommandError("Use hold KEY or hold left|right|middle.")
     t = toks[1].lower()
     if t in MOUSE_BUTTONS:
@@ -353,6 +353,8 @@ def _parse_hold(toks: list[str], raw: str) -> Command:
 
 def _parse_down(toks: list[str], raw: str) -> Command:
     cmd = Command("down", raw=raw)
+    if len(toks) > 2:
+        raise CommandError("Use down [left|right|middle].")
     if len(toks) > 1:
         cmd.button = _parse_button(toks[1].lower())
     return cmd
@@ -486,7 +488,11 @@ def _parse_screenshot(toks: list[str], raw: str) -> Command:
             x1, y1, x2, y2 = (parse_number(p) for p in parts)
         except ValueError as exc:
             raise CommandError(f"Use {name} X1,Y1,X2,Y2.") from exc
+        if any(n != int(n) for n in (x1, y1, x2, y2)):
+            raise CommandError(f"{name} requires integer picture coordinates.")
         return Command(name, raw=raw, points=[(x1, y1), (x2, y2)])
+    if len(toks) != 1:
+        raise CommandError(f"{name} takes no arguments.")
     return Command(name, raw=raw)
 
 
@@ -842,8 +848,8 @@ def _parse_ink(toks: list[str], raw: str) -> Command:
             cmd.action = low
             i += 1
             continue
-        if _AT_SIZE.match(t):
-            n = int(_AT_SIZE.match(t).group(1))
+        if size := _AT_SIZE.match(t):
+            n = int(size.group(1))
             if not (1 <= n <= 10000):
                 raise CommandError("Use @1 to @10000 on pens, bg or erase.")
             cmd.ink_size = float(n)
@@ -900,6 +906,15 @@ def _parse_ink(toks: list[str], raw: str) -> Command:
 
 def parse_command(line: str) -> Command:
     """Parse one command line (without validation against a picture)."""
+    try:
+        return _parse_line(line)
+    except CommandError:
+        raise
+    except (ValueError, OverflowError) as exc:
+        raise CommandError("Invalid command argument.") from exc
+
+
+def _parse_line(line: str) -> Command:
     stripped = line.strip()
     if not stripped:
         raise CommandError("Expected a Scubadive app command.")
@@ -909,6 +924,8 @@ def parse_command(line: str) -> Command:
     toks = _tokens(stripped)
     word = toks[0]
     low = word.lower()
+    if low in ("hangup", "stop", "inspect", "canvaslist", "canvas.list", "clearannotations", "annotations.clear") and len(toks) != 1:
+        raise CommandError(f"{low} takes no arguments.")
     if low == "move":
         return _parse_move(toks, stripped)
     if low == "click":
@@ -955,11 +972,10 @@ def parse_command(line: str) -> Command:
     if low == "inspect":
         return Command("inspect", raw=stripped)
     if low == "task":
-        if len(toks) < 2 or toks[1].lower() not in ("activate", "dismiss", "finish"):
+        if len(toks) < 3 or toks[1].lower() not in ("activate", "dismiss", "finish"):
             raise CommandError("Use task activate|dismiss|finish TASK_ID.")
         cmd = Command("task", raw=stripped, action=toks[1].lower())
-        if len(toks) >= 3:
-            cmd.task_id = toks[2]
+        cmd.task_id = toks[2]
         if len(toks) >= 4:
             cmd.reason = " ".join(toks[3:])
         return cmd
@@ -970,6 +986,8 @@ def parse_command(line: str) -> Command:
     if low in ("hotkey", "key"):
         if len(toks) < 2:
             raise CommandError("Missing hotkey.")
+        if len(toks) > 3:
+            raise CommandError("Unexpected hotkey argument.")
         if toks[1].lower() in SYMBOLIC_HOTKEYS and len(toks) == 2:
             return Command("hotkey", raw=stripped, key=toks[1].lower())
         key, mods = _parse_key_combo(toks[1])
@@ -991,7 +1009,11 @@ def validate_command(cmd: Command, picture: Optional[Picture]) -> None:
     def inside(x: float, y: float) -> bool:
         return 0 <= x <= w and 0 <= y <= h
 
-    if cmd.name == "move":
+    if cmd.name.startswith("screenshotRegion"):
+        (x, y), (right, bottom) = cmd.points
+        if not (0 <= x < right <= w and 0 <= y < bottom <= h):
+            raise CommandError("Screenshot region must be inside the picture and have positive area.")
+    elif cmd.name in ("move", "click", "up") and cmd.x is not None:
         if cmd.relative:
             # the target is only known at execution time
             pass
@@ -1037,7 +1059,7 @@ def validate_command(cmd: Command, picture: Optional[Picture]) -> None:
         for x, y in cmd.ink_points:
             if not inside(x, y):
                 raise CommandError(
-                    f"Coordinates and circle radius must be inside the picture."
+                    "Coordinates and circle radius must be inside the picture."
                 )
 
 
@@ -1047,17 +1069,9 @@ def parse_commands(
     max_bytes: Optional[int] = None,
     stop_on_error: bool = False,
 ) -> list[Command]:
-    """Parse a model reply into commands.
-
-    If `picture` is given, each command is validated against it. A line that
-    fails to parse raises CommandError unless `stop_on_error` is False, in
-    which case parsing stops at the failing line and the commands before it
-    are returned... (Scubadive skips "the rest of the affected reply"). We
-    expose the strict mode by default for callers that want an error, and a
-    resilient parse via `parse_reply`.
-    """
+    """Parse strictly. Use parse_reply for a diagnostic prefix and first error."""
     if max_bytes is not None and len(text.encode("utf-8")) > max_bytes:
-        raise CommandError("input exceeds 8192-byte limit")
+        raise CommandError(f"input exceeds {max_bytes}-byte limit")
     out: list[Command] = []
     for line in text.splitlines():
         s = line.strip()
@@ -1083,7 +1097,7 @@ def parse_reply(
     prefix and the error message. Replies larger than `max_bytes` are rejected.
     """
     if max_bytes is not None and len(text.encode("utf-8")) > max_bytes:
-        return [], "input exceeds 8192-byte limit"
+        return [], f"input exceeds {max_bytes}-byte limit"
     out: list[Command] = []
     for line in text.splitlines():
         s = line.strip()

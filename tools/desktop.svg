@@ -1,0 +1,94 @@
+<svg class="desktop" viewBox="0 0 600 350" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <pattern id="contours" width="600" height="350" patternUnits="userSpaceOnUse">
+      <rect width="600" height="350" fill="var(--desk, #211e19)"/>
+      <g fill="none" stroke="var(--isobath, #464035)" stroke-width="1.2">
+        <path id="coast" d="M-20 268Q75 236 98 158T237 70Q323 60 350 0T630 -57"/>
+        <use href="#coast" y="-38"/><use href="#coast" y="-68"/><use href="#coast" y="-92"/>
+        <use href="#coast" y="-116"/><use href="#coast" y="-138"/><use href="#coast" y="-161"/>
+        <use href="#coast" x="300" y="144"/><use href="#coast" x="315" y="158"/>
+        <use href="#coast" x="330" y="172"/><use href="#coast" x="345" y="186"/>
+        <use href="#coast" x="360" y="200"/><use href="#coast" x="375" y="214"/>
+        <use href="#coast" x="390" y="228"/><use href="#coast" x="405" y="242"/>
+      </g>
+    </pattern>
+    <clipPath id="panorama"><rect width="379" height="102"/></clipPath>
+    <g id="reef" clip-path="url(#panorama)">
+      <rect width="379" height="102" fill="var(--sky, #ffcf97)"/>
+      <circle cx="261" cy="45" r="36" fill="var(--sun, #e8552f)"/>
+      <path fill="var(--cloud, #fff0c8)" d="M0 14h61l14 3H0zm115 20h74l-9 3h-78zm170-12h63l16 3h-82zM58 27h72l-8 2H41z"/>
+      <path d="M0 29l23-7 37 14 23-6 43 20 16-4 42 12H0zm379-12-30 6-22 18-15-2-39 19h106z" fill="var(--hill, #b57853)"/>
+      <path d="M0 35l26 2 14 7 22-2 16 8 25-3 35 12H0zm379-4-22 10-8-1-18 10-10-2-21 10h79z" fill="#405854"/>
+      <path fill="var(--surf, #408781)" d="M0 55h379v47H0z"/>
+      <path d="M215 56h87l-40 3 31 1-47 3 24 2-31 3 35 2-55 2 24-4-10-4 17-3z" fill="var(--reflection, #ffe4a5)"/>
+      <path d="M0 62q60-5 86 0t89 1l74 9 76-8 54 2v37H0z" fill="#24625f"/>
+      <path d="M0 66l34-2 26 5 80 2 54 7 88-3 54-5 43 2v31H0z" fill="#163d40"/>
+      <path d="M6 60h46m37 0h29m-7 6h43m152-5h42m-73 6h38M35 75h43m129 7h45m-140 4h35m136-6h61m-180 13h80m-37-20h25m-43-11h32" stroke="var(--foam, #abd3b5)" stroke-width="1.6"/>
+      <path d="M0 70l34 9 11-1 35 16 37 8H0zm379 2-30 4-8 10-28 4-19 12h85z" fill="#102c30"/>
+      <path d="M165 67q-3-15-11-19-24-4-32-21 10 7 29 6 14 0 22 11 4-10 17-12 17-2 24-10-2 18-24 25-11 6-12 20z" fill="#182e30"/>
+      <path d="M132 36q18 4 24 3t15 10m6-2q8-10 17-10" stroke="#568780" stroke-width="2" fill="none"/>
+      <path d="M134 68l19-3 6-5 5 5 7-2 12 2 7-5 5 5 15 3z" fill="#fff1ca"/>
+      <path d="M66 12q6-2 10 3 2-5 9-6m5 11q4-1 7 2 2-4 6-4m100-7q4-1 6 2 1-3 6-4" stroke="#292521" stroke-width="1.6" fill="none"/>
+    </g>
+    <g id="folder"><path d="M0 3Q0 0 3 0h14l5 5h21q3 0 3 3v26H0Z" fill="#c88d4e"/><rect y="9" width="46" height="26" rx="3" fill="#f5c078"/></g>
+    <path id="check" d="m0 6 5 5L16 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </defs>
+  <rect width="600" height="350" fill="url(#contours)"/>
+  <path d="M12 32V12h20m536 0h20v20m0 286v20h-20m-536 0H12v-20" stroke="#ff7148" stroke-width="2.5" fill="none"/>
+  <use href="#folder" x="529" y="49"/>
+  <text x="550" y="105" text-anchor="middle" fill="#fff7e9" font-size="16">Documents</text>
+  <g class="editor">
+    <rect x="40" y="31" width="450" height="295" rx="9" fill="var(--frame, #d8cdbb)"/>
+    <path d="M40 40q0-9 9-9h432q9 0 9 9v36H40Z" fill="var(--glass, #fcf6e9)"/>
+    <circle cx="58" cy="57" r="5" fill="#c44822"/>
+    <g fill="var(--sheet-ink, #29231c)" font-size="18" font-weight="600"><text x="78" y="64">File</text><text x="130" y="64">Edit</text><text x="184" y="64">View</text></g>
+    <text x="469" y="63" text-anchor="end" fill="var(--sheet-muted, #5a5044)" font-size="16">Reef survey</text>
+    <g fill="none" stroke="var(--sheet-ink, #423a2f)" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M80 90q16-4 16 8H83m0-13-5 6 6 3m36-4q-16-4-16 8h13m0-13 5 6-6 3M146 85v17m78-17v17m84-17v17M169 86h8a4 4 0 0 1 0 8h-8v-8 16h9a4 4 0 0 0 0-8h-8m31-8h9m-14 16h9m-4 0 6-16"/>
+      <path d="M262 101v-8m9 8V85m9 16V90" stroke-width="5"/>
+      <path d="M335 87h20m-20 7h14m-14 7h20m23-14h20m-17 7h14m-17 7h20m30-7h12m-6-6v12m14-6h12"/>
+    </g>
+    <rect x="60" y="114" width="410" height="212" fill="var(--sheet, #fffaf0)"/>
+    <text x="76" y="155" font-size="38" font-weight="560" class="report-title" fill="var(--sheet-ink, #211d18)">Reef survey</text>
+    <text x="454" y="153" text-anchor="end" class="report-key" fill="var(--ink-line, #8b371e)" font-size="14">FIELD NOTES / 01</text>
+    <use href="#reef" x="76" y="167"/>
+    <path d="M76 283h104m-104 10h183m-183 9h170m-170 9h132" fill="none" stroke="var(--isobath, #c5b9a5)" stroke-width="4"/>
+    <path d="M291 309l24-9 16 3 23-14 29 6 20-11 21 8 31-11v34H291Z" fill="var(--chart, #f6d9c2)"/>
+    <path d="M291 309l24-9 16 3 23-14 29 6 20-11 21 8 31-11" fill="none" stroke="var(--ink-line, #ba411e)" stroke-width="2.4"/>
+  </g>
+  <g class="layer file-focus"><path d="M110 43C73 32 50 78 91 78s39-42 5-39" class="ink-line"/></g>
+  <g class="layer file-menu" font-size="19">
+    <rect x="68" y="73" width="173" height="151" rx="6" fill="#211b16" opacity=".22"/>
+    <rect x="65" y="69" width="173" height="151" rx="6" fill="var(--sheet, #fffaf0)" stroke="#918473"/>
+    <g fill="var(--sheet-ink, #261e17)"><text x="82" y="97">New</text><text x="82" y="128">Open…</text><text x="82" y="207">Print…</text></g>
+    <g class="export-option"><rect x="71" y="145" width="161" height="36" fill="#b92e0c" rx="4"/><text x="82" y="169" fill="white">Export</text><path d="m212 157 6 6-6 6" fill="none" stroke="white" stroke-width="2"/></g>
+    <g class="formats"><rect x="235" y="144" width="130" height="83" rx="5" fill="var(--sheet, #fffaf0)" stroke="#918473"/><rect x="240" y="149" width="120" height="35" rx="3" fill="#b92e0c"/><text x="255" y="173" fill="white">PDF</text><text x="255" y="211" fill="var(--sheet-ink, #261e17)">Image</text></g>
+  </g>
+  <g class="layer save-dialog" fill="var(--sheet-ink, #211d18)" font-size="19">
+    <rect x="40" y="31" width="450" height="295" rx="9" fill="#15110e" opacity=".5"/>
+    <rect x="97" y="72" width="390" height="216" rx="9" fill="var(--sheet, #fffaf0)" stroke="#726854"/>
+    <text x="121" y="109" font-size="25" font-weight="650">Export report</text>
+    <g class="pdf-option"><rect x="396" y="87" width="67" height="30" rx="3" fill="#b92e0c"/><text x="412" y="109" fill="white" font-weight="600">PDF</text></g>
+    <text x="122" y="157">Name</text><rect x="197" y="128" width="264" height="42" rx="3" stroke="var(--ink-line, #a23a1f)" stroke-width="2" fill="var(--glass, white)"/>
+    <text class="filename" x="210" y="156">Reef survey</text><text x="408" y="156" fill="var(--sheet-muted, #706557)">.pdf</text>
+    <text x="122" y="206">Save to</text><use href="#folder" transform="translate(206 188) scale(.55)"/><text x="244" y="206">Documents</text>
+    <rect x="274" y="233" width="99" height="38" rx="4" stroke="#897e6d" fill="none"/><text x="294" y="258">Cancel</text>
+    <rect x="385" y="233" width="77" height="38" rx="4" fill="var(--sheet-ink, #211d18)"/><text x="403" y="258" fill="var(--sheet, #fffaf0)">Save</text>
+  </g>
+  <g font-size="20" fill="#fffaf0" font-weight="600">
+    <g class="layer saved-note"><rect x="155" y="248" width="315" height="56" rx="5" fill="#16483d"/><use href="#check" x="177" y="269" color="#a2f3c7"/><text x="207" y="283">Reef survey.pdf saved</text></g>
+    <g class="layer cancelled-note"><rect x="240" y="248" width="230" height="56" rx="5" fill="#231f1a"/><text x="272" y="283">Export cancelled</text></g>
+  </g>
+  <g class="layer documents-window" font-size="20" fill="var(--sheet-ink, #211d18)">
+    <rect x="126" y="106" width="401" height="184" rx="9" fill="#251d19" opacity=".24"/>
+    <rect x="120" y="98" width="401" height="184" rx="9" fill="var(--sheet, #fffaf0)" stroke="#706557"/>
+    <use href="#folder" transform="translate(145 119) scale(.75)"/><text x="191" y="142" font-size="24" font-weight="600">Documents</text>
+    <path d="M120 163H521" stroke="#d6cbbb"/>
+    <g class="file-row"><rect x="137" y="184" width="366" height="72" fill="var(--row, #e1ebdf)" rx="4"/><path d="M155 197h25l10 10v34h-35z" fill="white" stroke="#988e80"/><rect x="150" y="211" width="42" height="20" fill="#b92e0c" rx="2"/><text x="155" y="226" fill="white" font-size="15" font-weight="700">PDF</text><text x="211" y="227" font-size="23">Reef survey.pdf</text><use href="#check" x="461" y="215" color="var(--tick, #145c39)"/></g>
+    <text class="empty-folder" x="320" y="227" text-anchor="middle">This folder is empty.</text>
+  </g>
+  <g class="layer tool-focus"><rect class="ink-line" x="56" y="78" width="414" height="32" rx="5"/></g>
+  <g class="layer chart-focus"><circle cx="271" cy="94" r="18" class="ink-line"/></g>
+  <g class="layer chart-hint"><path d="M271 111v20" stroke="var(--ink-line, #b92e0c)" stroke-width="3"/><rect x="202" y="126" width="150" height="43" rx="4" fill="#b92e0c"/><text x="223" y="155" fill="white" font-size="20" font-weight="600">Insert chart</text></g>
+  <g class="demo-cursor"><path d="M0 0 3 30l7-8 6 12 7-4-7-12 11-1z" fill="#1b1712" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></g>
+</svg>

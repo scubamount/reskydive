@@ -31,24 +31,24 @@ Clean-room module map for `scubadive/`. Every module is stdlib-only.
 
 ## Data flow of one turn (`Session.send`)
 
-1. Append the user message to `history`, emit `input.text.append`, record
-   `user_text` history in the `TaskStore`.
-2. Build messages: `[system prompt] + last history_turns*2 messages`.
-   The system prompt includes picture size (when the platform reports one),
-   cursor-speed preset, and permanent notes (`task_id=0` note files).
-3. Ask the model (`ChatModel.complete`). `ModelError` propagates after
-   emitting `model.error`.
-4. Parse the reply with `parse_reply(reply, picture, max_bytes=config.max_command_bytes)`:
-   - >8192 bytes -> no commands, error `input exceeds 8192-byte limit`
-     (`command.error` event).
-   - Stops at the first unparseable/invalid line; valid prefix is executed.
-5. Execute `commands` via `DesktopExecutor.execute_reply`; emit
-   `computer.commands` and `computer.command.results`.
-   - On the first executor error: release all holds, mark remaining commands
-     skipped with the "rest of the affected reply was skipped" message.
-6. Record feedback (`command_result` history). Stop on `hangup`/`stop`.
-7. If `max_steps > 1` and commands ran: take a screenshot, append it as a user
-   message (`image` = base64 PNG) and ask the model again.
+1. `Session.send` serializes a turn. It stores the user text and starts a
+   fresh list of action records. The default target is `MemoryPlatform`.
+2. With `vision=True`, capture the display before the first decision and
+   before each retry. Without live input, route actions to a separate virtual
+   screen of the same size. Only the current model request gets the image.
+3. Send the goal, bounded history and previous command feedback. Parse and
+   validate the whole reply. A diagnostic prefix is never permission to run it.
+4. For live input, require one self-contained command and an affirmative review.
+   Refuse a changed pointer, picture size or, in visual mode, display image.
+5. Execute through `DesktopExecutor`. Stop the batch at a failure or hangup.
+   Emit results and compare live input with `observe(result)` if supplied.
+   A negative observation stops the turn. Dispatch alone remains unverified.
+6. Save a content-free summary in `record` and raw feedback in the task store.
+   Stop on a veto, blank reply, hangup or the step limit. A later successful
+   retry does not erase a previous error in `last_error`.
+
+`close()` releases held input and closes only a store the session created.
+A failed release leaves the input tracked and stops the executor.
 
 ## Command representation
 
@@ -88,7 +88,7 @@ is strict; `parse_reply` is lenient and returns `(commands, error)`.
 ## Drawings (`DrawingStore`)
 
 - `DrawingNode`: `platter, rect, line, polyline, circle, arc, label`;
-  geometry in picture pixels; `bounding_box()`, `contains(x, y)`, `to_dict()`.
+  geometry in picture points; `bounding_box()`, `contains(x, y)`, `to_dict()`.
 - `Canvas`: at most 32 (`Canvas list exceeds 32 entries.`); `canvas_list()`
   returns `{id, window, isOpen, owner, drawing}`.
 - Node ids are unique across desktop + canvases; updating an existing id on a
@@ -124,9 +124,10 @@ backend that records actions instead of touching the OS.
 
 ## Interfaces
 
-- **CLI** (`cli.py`): `platforms, models, parse, exec, run, prompt, serve`.
+- **CLI** (`cli.py`): `platforms, models, parse, exec, run, replay, prompt, serve`.
   `parse`/`exec` accept text from argv or stdin and expand literal `\n` into
   line breaks when the argument contains no real newline.
 - **HTTP** (`server.py`): `GET /health`, `GET /v1/models`, `POST /v1/session`,
   `POST /v1/session/<id>/input`, `GET /v1/session/<id>/events` (drains),
   `DELETE /v1/session/<id>`. Sessions are stored in memory per server.
+  Input is simulated; each session serializes its turns and event drains.

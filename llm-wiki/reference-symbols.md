@@ -18,15 +18,16 @@ Source: `scubadive/__main__.py` (module docstring: none)
 
 Source: `scubadive/cli.py` (module docstring: Command-line interface for the clean-room Scubadive rebuild.)
 
-- `cmd_platforms(args: argparse.Namespace) -> int` (line 26)
+- `cmd_platforms(args: argparse.Namespace) -> int` (line 33)
 - `cmd_models(args: argparse.Namespace) -> int` (line 42)
 - `cmd_parse(args: argparse.Namespace) -> int` (line 63)
-- `cmd_exec(args: argparse.Namespace) -> int` (line 87)
-- `cmd_run(args: argparse.Namespace) -> int` (line 106)
-- `cmd_prompt(args: argparse.Namespace) -> int` (line 172)
-- `cmd_serve(args: argparse.Namespace) -> int` (line 182)
-- `build_parser() -> argparse.ArgumentParser` (line 194)
-- `main(argv: Optional[list[str]]=None) -> int` (line 243)
+- `cmd_replay(args: argparse.Namespace) -> int` (line 98)
+- `cmd_exec(args: argparse.Namespace) -> int` (line 116)
+- `cmd_run(args: argparse.Namespace) -> int` (line 170)
+- `cmd_prompt(args: argparse.Namespace) -> int` (line 232)
+- `cmd_serve(args: argparse.Namespace) -> int` (line 237)
+- `build_parser() -> argparse.ArgumentParser` (line 249)
+- `main(argv: Optional[list[str]]=None) -> int` (line 308)
 
 ## `scubadive.codec`
 
@@ -34,7 +35,7 @@ Source: `scubadive/codec.py` (module docstring: Media codec helpers.)
 
 ### `class MediaError`(Exception)
 
-- Line 25. 
+- Line 25.
 
 - `pcm_bytes_to_monotonic_ms(num_bytes: int) -> float` (line 29): Duration in ms of `num_bytes` of 48 kHz stereo 16-bit PCM.
 - `require_stereo_48k(sample_rate: int, channels: int) -> None` (line 34): Require 48 kHz stereo PCM, the app's capture format.
@@ -43,7 +44,7 @@ Source: `scubadive/codec.py` (module docstring: Media codec helpers.)
 - `decode_opus(ogg: bytes) -> bytes` (line 82): Decode an Ogg Opus stream to interleaved 16-bit stereo 48 kHz PCM.
 ### `class NalUnit`
 
-- Line 118. 
+- Line 118.
   - `kind(self) -> str` (line 126)
 
 - `split_annex_b(data: bytes) -> list[bytes]` (line 143): Split an Annex B byte stream into NAL units (without start codes).
@@ -64,13 +65,13 @@ Source: `scubadive/commands.py` (module docstring: The Scubadive desktop command
 
 ### `class Command`
 
-- Line 110. 
+- Line 110.
 
-- `parse_command(line: str) -> Command` (line 901): Parse one command line (without validation against a picture).
-- `validate_command(cmd: Command, picture: Optional[Picture]) -> None` (line 985): Validate coordinate ranges and per-command constraints against a picture.
-- `parse_commands(text: str, picture: Optional[Picture]=None, max_bytes: Optional[int]=None, stop_on_error: bool=False) -> list[Command]` (line 1044): Parse a model reply into commands.
-- `parse_reply(text: str, picture: Optional[Picture]=None, max_bytes: int=8192) -> tuple[list[Command], Optional[str]]` (line 1074): Resilient reply parser.
-- `format_command(cmd: Command) -> str` (line 1101): Render a command back to its canonical line form.
+- `parse_command(line: str) -> Command` (line 907): Parse one command line (without validation against a picture).
+- `validate_command(cmd: Command, picture: Optional[Picture]) -> None` (line 1003): Validate coordinate ranges and per-command constraints against a picture.
+- `parse_commands(text: str, picture: Optional[Picture]=None, max_bytes: Optional[int]=None, stop_on_error: bool=False) -> list[Command]` (line 1066): Parse strictly. Use parse_reply for a diagnostic prefix and first error.
+- `parse_reply(text: str, picture: Optional[Picture]=None, max_bytes: int=8192) -> tuple[list[Command], Optional[str]]` (line 1088): Resilient reply parser.
+- `format_command(cmd: Command) -> str` (line 1115): Render a command back to its canonical line form.
 
 ## `scubadive.config`
 
@@ -83,7 +84,7 @@ Source: `scubadive/config.py` (module docstring: Configuration: config file, env
 
 ### `class Config`
 
-- Line 44. 
+- Line 44.
   - `default(cls) -> 'Config'` (line 67)
   - `load(cls, path: 'str | Path | None'=None) -> 'Config'` (line 71): Load config from JSON or TOML (or the default config directory).
   - `from_dict(cls, data: dict[str, Any]) -> 'Config'` (line 88)
@@ -100,18 +101,18 @@ Source: `scubadive/drawings.py` (module docstring: Glass drawings and ink layers
 
 ### `class DrawingNode`
 
-- Line 22. 
+- Line 22.
   - `bounding_box(self) -> tuple[float, float, float, float]` (line 44): (x0, y0, x1, y1) in picture points (approximate for circles/labels).
   - `contains(self, x: float, y: float) -> bool` (line 60)
   - `to_dict(self) -> dict[str, Any]` (line 64)
 
 ### `class Canvas`
 
-- Line 100. 
+- Line 100.
 
 ### `class InkStroke`
 
-- Line 108. 
+- Line 108.
 
 ### `class InkState`
 
@@ -144,27 +145,31 @@ Source: `scubadive/executor.py` (module docstring: Desktop-control executor.)
 
 ### `class ExecutorError`(Exception)
 
-- Line 28. A command could not be executed (holds are released on reply failure).
+- Line 30. A command could not be executed (holds are released on reply failure).
+
+### `class _Cancelled`(ExecutorError)
+
+- Line 34. The session closed between two parts of one command.
 
 ### `class CommandResult`
 
-- Line 33. 
-  - `to_wire(self) -> dict` (line 39)
+- Line 39.
+  - `to_wire(self) -> dict` (line 45)
 
 ### `class Confirmation`
 
-- Line 53. 
+- Line 59.
 
 ### `class DesktopExecutor`
 
-- Line 63. Executes commands against a Platform and tracks input state.
-  - `__init__(self, platform: Platform, drawings: Optional[DrawingStore]=None, *, clock: Callable[[], float]=time.monotonic, local_mac: Optional[bool]=None, symbolic_hotkeys_enabled: Optional[bool]=None, cursor_speed: str='balanced')` (line 66)
-  - `any_held(self) -> bool` (line 102)
-  - `release_all(self) -> None` (line 105)
-  - `execute(self, cmd: Command, picture: Optional[Picture]=None) -> CommandResult` (line 138): Execute one command. Raises ExecutorError on failure.
-  - `execute_reply(self, commands: list[Command], picture: Optional[Picture]=None) -> list[CommandResult]` (line 157): Execute a reply's commands in order.
+- Line 69. Executes commands against a Platform and tracks input state.
+  - `__init__(self, platform: Platform, drawings: Optional[DrawingStore]=None, *, clock: Callable[[], float]=time.monotonic, local_mac: Optional[bool]=None, symbolic_hotkeys_enabled: Optional[bool]=None, cursor_speed: str='balanced', allow_capture: bool=False, store: TaskStore | None=None)` (line 72)
+  - `any_held(self) -> bool` (line 113)
+  - `release_all(self) -> None` (line 116)
+  - `execute(self, cmd: Command, picture: Optional[Picture]=None) -> CommandResult` (line 154): Execute one command. Raises ExecutorError on failure.
+  - `execute_reply(self, commands: list[Command], picture: Optional[Picture]=None, *, on_result: Callable[[CommandResult], None] | None=None) -> list[CommandResult]` (line 187): Report each attempt before starting the next, including skips and interrupts.
 
-- `platform_picture(platform: Platform) -> Picture` (line 577)
+- `platform_picture(platform: Platform) -> Picture` (line 638)
 
 ## `scubadive.geometry`
 
@@ -193,55 +198,55 @@ Source: `scubadive/models.py` (module docstring: Chat model providers with plugg
 
 ### `class ChatMessage`
 
-- Line 34. 
+- Line 34.
   - `to_dict(self) -> dict[str, Any]` (line 40)
 
 ### `class ChatModel`
 
-- Line 48. Base chat model interface.
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 53)
-  - `__call__(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 56)
+- Line 50. Base chat model interface.
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 55)
+  - `__call__(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 58)
 
 ### `class ModelResponse`
 
-- Line 61. 
+- Line 63.
 
 ### `class _Provider`(Protocol)
 
-- Line 68. 
-  - `__call__(self, spec: ModelSpec, messages: list[ChatMessage], **kwargs: Any) -> ModelResponse` (line 69)
+- Line 70.
+  - `__call__(self, spec: ModelSpec, messages: list[ChatMessage], **kwargs: Any) -> ModelResponse` (line 71)
 
 ### `class EchoModel`(ChatModel)
 
-- Line 74. Deterministic offline model.
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 83)
+- Line 76. Deterministic offline model.
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 82)
 
 ### `class OpenAICompatibleModel`(ChatModel)
 
-- Line 116. POST /v1/chat/completions to any OpenAI-compatible server.
-  - `__init__(self, spec: ModelSpec)` (line 119)
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 132)
+- Line 115. POST /v1/chat/completions to any OpenAI-compatible server.
+  - `__init__(self, spec: ModelSpec)` (line 118)
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 131)
 
 ### `class CommandModel`(ChatModel)
 
-- Line 174. Run a local command. Prompt is passed as JSON on stdin, reply on stdout.
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 177)
+- Line 172. Run a local command. Prompt is passed as JSON on stdin, reply on stdout.
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 175)
 
 ### `class ScriptModel`(ChatModel)
 
-- Line 211. In-process Python callable: fn(messages, **kwargs) -> str.
-  - `__init__(self, spec: ModelSpec, fn: Callable[..., str] | None=None)` (line 214)
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 218)
+- Line 209. In-process Python callable: fn(messages, **kwargs) -> str.
+  - `__init__(self, spec: ModelSpec, fn: Callable[..., str] | None=None)` (line 212)
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 216)
 
 ### `class ModelRegistry`
 
-- Line 227. Resolves ModelSpec ids to ChatModel instances.
-  - `__init__(self, specs: Optional[Iterable[ModelSpec]]=None)` (line 230)
-  - `register(self, spec: ModelSpec) -> None` (line 235)
-  - `specs(self) -> list[ModelSpec]` (line 238)
-  - `spec(self, model_id: str) -> ModelSpec` (line 241)
-  - `get(self, model_id: str) -> ChatModel` (line 246)
-  - `complete(self, model_id: str, messages: list[ChatMessage], **kwargs: Any) -> str` (line 259)
+- Line 225. Resolves ModelSpec ids to ChatModel instances.
+  - `__init__(self, specs: Optional[Iterable[ModelSpec]]=None)` (line 228)
+  - `register(self, spec: ModelSpec) -> None` (line 233)
+  - `specs(self) -> list[ModelSpec]` (line 236)
+  - `spec(self, model_id: str) -> ModelSpec` (line 239)
+  - `get(self, model_id: str) -> ChatModel` (line 244)
+  - `complete(self, model_id: str, messages: list[ChatMessage], **kwargs: Any) -> str` (line 257)
 
 
 ## `scubadive.platforms.__init__`
@@ -258,145 +263,151 @@ Source: `scubadive/platforms/base.py` (module docstring: Platform abstraction: e
 
 ### `class DisplayInfo`
 
-- Line 12. A capturable display in desktop points.
-  - `picture(self) -> Picture` (line 23)
+- Line 16. A capturable display in desktop points.
+  - `picture(self) -> Picture` (line 27)
 
+- `capture_rect(display: DisplayInfo, region) -> tuple[int, int, int, int]` (line 31): Convert a picture-local rectangle to integer desktop points.
+- `checked_png(png: bytes, width: int, height: int) -> bytes` (line 71)
 ### `class Screenshot`
 
-- Line 28. A screen picture: PNG bytes plus its size in points.
-  - `as_base64(self) -> str` (line 36)
+- Line 145. A screen picture: PNG bytes plus its size in points.
+  - `require_png(self) -> None` (line 153)
+  - `as_base64(self) -> str` (line 159)
 
 ### `class PointerState`
 
-- Line 43. 
+- Line 166.
 
 ### `class PlatformCapabilities`
 
-- Line 50. What the current platform supports (drives executor validation).
+- Line 173. What the current platform supports (drives executor validation).
 
 ### `class Platform`(Protocol)
 
-- Line 64. Desktop control backend.
-  - `displays(self) -> list[DisplayInfo]` (line 70)
-  - `picture(self, display_id: str='') -> Picture` (line 72)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 74)
-  - `pointer(self) -> PointerState` (line 76)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 78)
-  - `click(self, button: str='left', count: int=1) -> None` (line 80)
-  - `mouse_down(self, button: str='left') -> None` (line 82)
-  - `mouse_up(self, button: str='left') -> None` (line 84)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 86)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 88)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 90)
-  - `type_text(self, text: str) -> None` (line 92)
-  - `symbolic_hotkey(self, name: str) -> None` (line 94)
-  - `set_clipboard(self, text: str) -> None` (line 96)
-  - `sleep_ms(self, ms: float) -> None` (line 98)
+- Line 187. Desktop control backend.
+  - `displays(self) -> list[DisplayInfo]` (line 193)
+  - `picture(self, display_id: str='') -> Picture` (line 195)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 197)
+  - `pointer(self) -> PointerState` (line 199)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 201)
+  - `click(self, button: str='left', count: int=1) -> None` (line 203)
+  - `mouse_down(self, button: str='left') -> None` (line 205)
+  - `mouse_up(self, button: str='left') -> None` (line 207)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 209)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 211)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 213)
+  - `type_text(self, text: str) -> None` (line 215)
+  - `symbolic_hotkey(self, name: str) -> None` (line 217)
+  - `set_clipboard(self, text: str) -> None` (line 219)
+  - `sleep_ms(self, ms: float) -> None` (line 221)
 
 ### `class MemoryPlatform`
 
-- Line 102. In-memory platform used for tests, WSL fallbacks and offline demos.
-  - `displays(self) -> list[DisplayInfo]` (line 121)
-  - `picture(self, display_id: str='') -> Picture` (line 124)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 127)
-  - `pointer(self) -> PointerState` (line 130)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 133)
-  - `click(self, button: str='left', count: int=1) -> None` (line 137)
-  - `mouse_down(self, button: str='left') -> None` (line 140)
-  - `mouse_up(self, button: str='left') -> None` (line 144)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 148)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 151)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 155)
-  - `type_text(self, text: str) -> None` (line 159)
-  - `symbolic_hotkey(self, name: str) -> None` (line 162)
-  - `set_clipboard(self, text: str) -> None` (line 165)
-  - `sleep_ms(self, ms: float) -> None` (line 169)
+- Line 225. In-memory platform used for tests and offline demos.
+  - `displays(self) -> list[DisplayInfo]` (line 246)
+  - `picture(self, display_id: str='') -> Picture` (line 249)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 252)
+  - `pointer(self) -> PointerState` (line 255)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 258)
+  - `click(self, button: str='left', count: int=1) -> None` (line 262)
+  - `mouse_down(self, button: str='left') -> None` (line 265)
+  - `mouse_up(self, button: str='left') -> None` (line 269)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 273)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 276)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 280)
+  - `type_text(self, text: str) -> None` (line 284)
+  - `symbolic_hotkey(self, name: str) -> None` (line 287)
+  - `set_clipboard(self, text: str) -> None` (line 290)
+  - `sleep_ms(self, ms: float) -> None` (line 294)
 
 
 ## `scubadive.platforms.linux`
 
-Source: `scubadive/platforms/linux.py` (module docstring: Linux / Omarchy desktop backend.)
+Source: `scubadive/platforms/linux.py` (module docstring: Linux input and capture for X11 and Hyprland sessions.)
 
 ### `class LinuxPlatform`
 
-- Line 108. 
-  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 111)
-  - `displays(self) -> list[DisplayInfo]` (line 192)
-  - `picture(self, display_id: str='') -> Picture` (line 203)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 210)
-  - `pointer(self) -> PointerState` (line 256)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 275)
-  - `click(self, button: str='left', count: int=1) -> None` (line 283)
-  - `mouse_down(self, button: str='left') -> None` (line 297)
-  - `mouse_up(self, button: str='left') -> None` (line 305)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 313)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 338)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 347)
-  - `type_text(self, text: str) -> None` (line 356)
-  - `symbolic_hotkey(self, name: str) -> None` (line 363): Linux has no Carbon symbolic hotkeys; map the common ones.
-  - `set_clipboard(self, text: str) -> None` (line 379)
-  - `sleep_ms(self, ms: float) -> None` (line 400)
+- Line 139.
+  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 142)
+  - `displays(self) -> list[DisplayInfo]` (line 169)
+  - `picture(self, display_id: str='') -> Picture` (line 215)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 218)
+  - `screenshot_region(self, region) -> Screenshot` (line 222)
+  - `pointer(self) -> PointerState` (line 249)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 265)
+  - `click(self, button: str='left', count: int=1) -> None` (line 284)
+  - `mouse_down(self, button: str='left') -> None` (line 289)
+  - `mouse_up(self, button: str='left') -> None` (line 293)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 297)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 317)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 321)
+  - `type_text(self, text: str) -> None` (line 325)
+  - `symbolic_hotkey(self, name: str) -> None` (line 334)
+  - `set_clipboard(self, text: str) -> None` (line 354)
+  - `set_clipboard_image(self, shot: Screenshot) -> None` (line 358)
+  - `sleep_ms(self, ms: float) -> None` (line 362)
 
 
 ## `scubadive.platforms.macos`
 
-Source: `scubadive/platforms/macos.py` (module docstring: macOS desktop backend.)
+Source: `scubadive/platforms/macos.py` (module docstring: macOS desktop input via Quartz and point-based screencapture rectangles.)
 
 ### `class MacOSPlatform`
 
-- Line 138. 
-  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 141)
-  - `displays(self) -> list[DisplayInfo]` (line 157)
-  - `picture(self, display_id: str='') -> Picture` (line 217)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 223)
-  - `pointer(self) -> PointerState` (line 241)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 249)
-  - `click(self, button: str='left', count: int=1) -> None` (line 265)
-  - `mouse_down(self, button: str='left') -> None` (line 288)
-  - `mouse_up(self, button: str='left') -> None` (line 303)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 318)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 342)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 357)
-  - `type_text(self, text: str) -> None` (line 372)
-  - `symbolic_hotkey(self, name: str) -> None` (line 391)
-  - `set_clipboard(self, text: str) -> None` (line 406)
-  - `set_clipboard_image(self, shot: Screenshot) -> None` (line 412)
-  - `sleep_ms(self, ms: float) -> None` (line 416)
+- Line 126.
+  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 129)
+  - `displays(self) -> list[DisplayInfo]` (line 152)
+  - `picture(self, display_id: str='') -> Picture` (line 173)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 176)
+  - `screenshot_region(self, region) -> Screenshot` (line 180)
+  - `pointer(self) -> PointerState` (line 202)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 228)
+  - `click(self, button: str='left', count: int=1) -> None` (line 236)
+  - `mouse_down(self, button: str='left') -> None` (line 242)
+  - `mouse_up(self, button: str='left') -> None` (line 247)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 253)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 286)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 290)
+  - `type_text(self, text: str) -> None` (line 294)
+  - `symbolic_hotkey(self, name: str) -> None` (line 307)
+  - `set_clipboard(self, text: str) -> None` (line 312)
+  - `set_clipboard_image(self, shot: Screenshot) -> None` (line 317)
+  - `sleep_ms(self, ms: float) -> None` (line 330)
 
 
 ## `scubadive.platforms.windows`
 
-Source: `scubadive/platforms/windows.py` (module docstring: Windows desktop backend (native PowerShell/User32 interop).)
+Source: `scubadive/platforms/windows.py` (module docstring: Native Windows uses the same checked PowerShell bridge as WSL.)
 
 ### `class WindowsPlatform`(WSLPlatform)
 
-- Line 15. 
-  - `__init__(self, **kwargs: Any)` (line 18)
+- Line 6.
 
 
 ## `scubadive.platforms.wsl`
 
-Source: `scubadive/platforms/wsl.py` (module docstring: WSL backend: drives Windows through PowerShell / User32 interop.)
+Source: `scubadive/platforms/wsl.py` (module docstring: Windows desktop bridge used by both native Python and WSL.)
 
 ### `class WSLPlatform`
 
-- Line 55. 
-  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 58)
-  - `displays(self) -> list[DisplayInfo]` (line 88)
-  - `picture(self, display_id: str='') -> Picture` (line 103)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 106)
-  - `pointer(self) -> PointerState` (line 129)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 145)
-  - `click(self, button: str='left', count: int=1) -> None` (line 162)
-  - `mouse_down(self, button: str='left') -> None` (line 168)
-  - `mouse_up(self, button: str='left') -> None` (line 176)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 184)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 209)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 215)
-  - `type_text(self, text: str) -> None` (line 221)
-  - `symbolic_hotkey(self, name: str) -> None` (line 227)
-  - `set_clipboard(self, text: str) -> None` (line 230)
-  - `sleep_ms(self, ms: float) -> None` (line 235)
+- Line 130.
+  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 133)
+  - `displays(self) -> list[DisplayInfo]` (line 164)
+  - `picture(self, display_id: str='') -> Picture` (line 178)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 181)
+  - `screenshot_region(self, region) -> Screenshot` (line 185)
+  - `pointer(self) -> PointerState` (line 210)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 221)
+  - `click(self, button: str='left', count: int=1) -> None` (line 237)
+  - `mouse_down(self, button: str='left') -> None` (line 243)
+  - `mouse_up(self, button: str='left') -> None` (line 247)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 251)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 272)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 276)
+  - `type_text(self, text: str) -> None` (line 280)
+  - `symbolic_hotkey(self, name: str) -> None` (line 284)
+  - `set_clipboard(self, text: str) -> None` (line 289)
+  - `sleep_ms(self, ms: float) -> None` (line 293)
 
 
 ## `scubadive.prompts`
@@ -416,7 +427,7 @@ Source: `scubadive/protocol.py` (module docstring: Scubadive v1 wire protocol ev
 
 ### `class WireEvent`
 
-- Line 60. 
+- Line 60.
   - `to_dict(self) -> dict[str, Any]` (line 66)
   - `encode(self) -> bytes` (line 75)
   - `decode(cls, data: bytes | str) -> 'WireEvent'` (line 79)
@@ -436,40 +447,61 @@ Source: `scubadive/protocol.py` (module docstring: Scubadive v1 wire protocol ev
   - `decode_line(self, line: str, known_types: Optional[Iterable[str]]=None) -> Optional[WireEvent]` (line 160)
 
 
+## `scubadive.records`
+
+Source: `scubadive/records.py` (module docstring: Portable action receipts. A recording is data, never a command stream.)
+
+- `receipt(target: str, result: CommandResult | None, *, rejection: str='', dry_run: bool=False) -> dict` (line 29): Build from known fields only. Raw commands, errors and details can contain private text.
+- `cleanup_failure(target: str) -> dict` (line 71)
+- `replay(stream: TextIO) -> Iterator[str]` (line 108): Read a bounded line at a time. Never create a platform, model or executor.
+
 ## `scubadive.server`
 
 Source: `scubadive/server.py` (module docstring: Minimal HTTP engine endpoint for the clean-room Scubadive rebuild.)
 
 ### `class _App`
 
-- Line 30. 
-  - `__init__(self, config: Config, platform_name: Optional[str]=None)` (line 31)
-  - `new_session(self) -> str` (line 42)
+- Line 29.
+  - `__init__(self, config: Config, observation_source=None)` (line 30)
+  - `new_session(self) -> str` (line 38)
+  - `get(self, sid: str) -> Session | None` (line 53)
+  - `close(self) -> None` (line 57)
 
-- `make_server(config: Config, host: str='127.0.0.1', port: int=8765, platform_name: Optional[str]=None) -> ThreadingHTTPServer` (line 158)
-- `serve(config: Config, host: str='127.0.0.1', port: int=8765, platform_name: Optional[str]=None) -> int` (line 170)
+### `class EngineServer`(ThreadingHTTPServer)
+
+- Line 66.
+  - `server_close(self) -> None` (line 69)
+
+- `make_server(config: Config, host: str='127.0.0.1', port: int=8765, platform_name: Optional[str]=None, *, observation_source=None) -> EngineServer` (line 199)
+- `serve(config: Config, host: str='127.0.0.1', port: int=8765, platform_name: Optional[str]=None) -> int` (line 217)
 
 ## `scubadive.session`
 
-Source: `scubadive/session.py` (module docstring: The Scubadive session loop: model -> commands -> executor -> picture -> model.)
+Source: `scubadive/session.py` (module docstring: Review model commands, report outcomes, and attach only the current opt-in frame.)
 
 ### `class SessionEvent`
 
-- Line 29. 
-  - `to_dict(self) -> dict[str, Any]` (line 34)
+- Line 24.
+  - `to_dict(self) -> dict[str, Any]` (line 29)
 
 ### `class SessionError`(Exception)
 
-- Line 38. 
+- Line 33.
+
+### `class _Model`(Protocol)
+
+- Line 37.
+  - `complete(self, messages: list[ChatMessage]) -> str` (line 38)
 
 ### `class Session`
 
-- Line 42. One desktop-control conversation.
-  - `__init__(self, model: ChatModel | ModelSpec | str | None=None, *, config: Optional[Config]=None, platform: Any=None, executor: Optional[DesktopExecutor]=None, store: Optional[TaskStore]=None, registry: Optional[ModelRegistry]=None, on_event: Optional[Callable[[SessionEvent], None]]=None, platform_name: Optional[str]=None, system_prompt_extra: str='')` (line 45)
-  - `picture(self) -> Picture` (line 105)
-  - `system_prompt(self) -> str` (line 111)
-  - `send(self, text: str, image: Optional[str]=None, *, max_steps: int=1) -> list[CommandResult]` (line 134): Submit user text, get a model reply, execute it, return results.
-  - `list_canvases(self) -> list[dict[str, Any]]` (line 231)
+- Line 41. One desktop-control conversation.
+  - `__init__(self, model: _Model | ModelSpec | str | None=None, *, config: Optional[Config]=None, platform: Any=None, executor: Optional[DesktopExecutor]=None, store: Optional[TaskStore]=None, registry: Optional[ModelRegistry]=None, on_event: Optional[Callable[[SessionEvent], None]]=None, platform_name: Optional[str]=None, system_prompt_extra: str='', live: bool=False, vision: bool=False, review: Callable[[str], bool] | None=None, observe: Callable[[CommandResult], bool | None] | None=None)` (line 44)
+  - `picture(self) -> Picture` (line 141)
+  - `system_prompt(self) -> str` (line 147)
+  - `close(self) -> None` (line 173)
+  - `send(self, text: str, image: Optional[str]=None, *, max_steps: int=1) -> list[CommandResult]` (line 189)
+  - `list_canvases(self) -> list[dict[str, Any]]` (line 353)
 
 
 ## `scubadive.store`
@@ -478,12 +510,12 @@ Source: `scubadive/store.py` (module docstring: Local task store (SQLite), model
 
 ### `class TaskRecord`
 
-- Line 66. 
+- Line 66.
   - `to_dict(self) -> dict[str, Any]` (line 81)
 
 ### `class TaskStoreError`(Exception)
 
-- Line 102. 
+- Line 102.
 
 ### `class TaskStore`
 

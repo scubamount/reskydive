@@ -14,15 +14,22 @@
   <meta property="og:image" content="https://scubamount.github.io/scubadive/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Scubadive social card: a clean-room desktop computer-use agent, with a command bench open on the report.">
+  <meta property="og:image:alt" content="Give your AI a desktop. Scubadive highlights Export in an illustrated report editor.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Recipes | Scubadive wiki">
   <meta name="twitter:description" content="Copy-paste usage recipes for CLI, Python, HTTP, and models.">
   <meta name="twitter:image" content="https://scubamount.github.io/scubadive/assets/og-card.png">
-  <meta name="twitter:image:alt" content="Scubadive social card: a clean-room desktop computer-use agent, with a command bench open on the report.">
+  <meta name="twitter:image:alt" content="Give your AI a desktop. Scubadive highlights Export in an illustrated report editor.">
   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
   <link rel="preload" href="../assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../assets/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try {
+      const pref = localStorage.getItem("scubadive-theme");
+      if (pref === "night" || (!pref && matchMedia("(prefers-color-scheme: dark)").matches))
+        document.documentElement.dataset.theme = "night";
+    } catch { /* The theme switch also works without storage. */ }
+  </script>
   <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body class="">
@@ -32,10 +39,10 @@
   <div class="container">
     <a class="wordmark" href="../index.html" aria-label="Scubadive home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M4 10V4h6M22 4h6v6M28 22v6h-6M10 28H4v-6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8v16M8 16h16" stroke="currentColor" stroke-width="1.2" opacity=".5"/><rect x="12.5" y="12.5" width="7" height="7" fill="#FF6B45"/></svg><span>Scubadive</span></a>
     <nav class="primary-nav" aria-label="Primary">
+      <a href="../index.html#run">Run</a>
       <a href="../index.html#language">Language</a>
       <a href="../index.html#inside">Inside</a>
       <a href="../index.html#evidence">Evidence</a>
-      <a href="../index.html#run">Run</a>
       <a href="../index.html#wiki">Wiki</a>
       <a href="https://github.com/scubamount/scubadive" target="_blank" rel="noopener">GitHub</a>
     </nav>
@@ -44,63 +51,67 @@
 </header>
 <main id="main">
 <div class="container wiki-layout">
-  <nav class="wiki-sidebar" aria-label="Documentation"><h2>Guides</h2><ul><li><a href="overview.html">overview<span class="page-desc">What the project is, how it is laid out, and how to run it.</span></a></li><li><a href="agent-guide.html">agent-guide<span class="page-desc">How an LLM/agent should read this wiki and use the package.</span></a></li><li><a href="architecture.html">architecture<span class="page-desc">Module map, data flow, and the session loop.</span></a></li><li><a href="command-language.html">command-language<span class="page-desc">The line-based desktop command language and its semantics.</span></a></li></ul><h2>Topics</h2><ul><li><a href="models.html">models<span class="page-desc">User-supplied model providers and how to configure or add one.</span></a></li><li><a href="platforms.html">platforms<span class="page-desc">Platform backends, capabilities, and platform dependencies.</span></a></li><li><a href="recipes.html" aria-current="page">recipes<span class="page-desc">Copy-paste usage recipes for CLI, Python, HTTP, and models.</span></a></li><li><a href="glossary.html">glossary<span class="page-desc">Terms used across the codebase and findings.</span></a></li></ul><h2>Reference</h2><ul><li><a href="reference-cli.html">reference-cli<span class="page-desc">Auto-generated CLI command and option reference (from scubadive.cli).</span></a></li><li><a href="reference-config.html">reference-config<span class="page-desc">Auto-generated Config / ModelSpec fields and defaults.</span></a></li><li><a href="reference-events.html">reference-events<span class="page-desc">Auto-generated Scubadive v1 event vocabulary and limits.</span></a></li><li><a href="reference-errors.html">reference-errors<span class="page-desc">Auto-generated user-facing error strings with source locations.</span></a></li><li><a href="reference-schema.html">reference-schema<span class="page-desc">Auto-generated SQLite schema and TaskRecord fields.</span></a></li><li><a href="reference-tests.html">reference-tests<span class="page-desc">Auto-generated test inventory grouped by test module.</span></a></li><li><a href="reference-symbols.html">reference-symbols<span class="page-desc">Auto-generated module, class, and function index with docstrings.</span></a></li></ul><h2>Documents</h2><ul><li><a href="../docs/protocol.html">Protocol contract<span class="page-desc">docs/PROTOCOL.md</span></a></li><li><a href="../docs/architecture.html">Architecture<span class="page-desc">docs/ARCHITECTURE.md</span></a></li><li><a href="../findings.html">Reverse-engineering findings<span class="page-desc">FINDINGS.md</span></a></li></ul><h2>Site</h2><ul><li><a href="../index.html">Home<span class="page-desc">Overview, bench, and source facts</span></a></li></ul></nav>
+  <nav class="wiki-sidebar" aria-label="Documentation"><h2>Guides</h2><ul><li><a href="overview.html">overview<span class="page-desc">What the project is, how it is laid out, and how to run it.</span></a></li><li><a href="agent-guide.html">agent-guide<span class="page-desc">How an LLM/agent should read this wiki and use the package.</span></a></li><li><a href="architecture.html">architecture<span class="page-desc">Module map, data flow, and the session loop.</span></a></li><li><a href="command-language.html">command-language<span class="page-desc">The line-based desktop command language and its semantics.</span></a></li></ul><h2>Topics</h2><ul><li><a href="models.html">models<span class="page-desc">User-supplied model providers and how to configure or add one.</span></a></li><li><a href="platforms.html">platforms<span class="page-desc">Platform backends, capabilities, and platform dependencies.</span></a></li><li><a href="recipes.html" aria-current="page">recipes<span class="page-desc">Copy-paste usage recipes for CLI, Python, HTTP, and models.</span></a></li><li><a href="glossary.html">glossary<span class="page-desc">Terms used across the codebase and findings.</span></a></li></ul><h2>Reference</h2><ul><li><a href="reference-cli.html">reference-cli<span class="page-desc">Auto-generated CLI command and option reference (from scubadive.cli).</span></a></li><li><a href="reference-config.html">reference-config<span class="page-desc">Auto-generated Config / ModelSpec fields and defaults.</span></a></li><li><a href="reference-events.html">reference-events<span class="page-desc">Auto-generated Scubadive v1 event vocabulary and limits.</span></a></li><li><a href="reference-errors.html">reference-errors<span class="page-desc">Auto-generated user-facing error strings with source locations.</span></a></li><li><a href="reference-schema.html">reference-schema<span class="page-desc">Auto-generated SQLite schema and TaskRecord fields.</span></a></li><li><a href="reference-tests.html">reference-tests<span class="page-desc">Auto-generated test inventory grouped by test module.</span></a></li><li><a href="reference-symbols.html">reference-symbols<span class="page-desc">Auto-generated module, class, and function index with docstrings.</span></a></li></ul><h2>Documents</h2><ul><li><a href="../docs/protocol.html">Protocol contract<span class="page-desc">docs/PROTOCOL.md</span></a></li><li><a href="../docs/architecture.html">Architecture<span class="page-desc">docs/ARCHITECTURE.md</span></a></li><li><a href="../findings.html">Reverse-engineering findings<span class="page-desc">FINDINGS.md</span></a></li></ul><h2>Site</h2><ul><li><a href="../index.html">Home<span class="page-desc">Overview, desktop demos, and source facts</span></a></li></ul></nav>
   <article class="wiki-article">
     <p class="wiki-back"><a href="../index.html#wiki">Back to the wiki index</a></p>
     <h1 id="recipes">Recipes</h1>
-<p>All commands assume the repository root as cwd. <code>python3 -m scubadive</code> is equivalent to the installed <code>scubadive</code> script.</p>
-<h2 id="offline-parse-and-execute-a-reply">Offline: parse and execute a reply</h2>
-<pre><code class="language-sh">python3 -m scubadive parse &#x27;move 10,20\nclick&#x27;                 # two JSON commands
-python3 -m scubadive parse --strict --width 1920 --height 1080 &#x27;move 10,20\nclick&#x27;
-python3 -m scubadive exec --platform memory $&#x27;move 10,10\nclick&#x27;
-printf &#x27;move 5,5\nscroll -10\n&#x27; | python3 -m scubadive parse --width 1920 --height 1080</code></pre>
-<p><code>parse</code>/<code>exec</code> expand literal <code>\n</code> when the argument has no real newline, and otherwise treat the argument as real multi-line text. Exit code 1 on parse or execution errors; commands before the error still print.</p>
-<h2 id="print-the-system-prompt">Print the system prompt</h2>
-<pre><code class="language-sh">python3 -m scubadive prompt --width 1920 --height 1080</code></pre>
-<h2 id="run-with-a-custom-model-toml-config">Run with a custom model (TOML config)</h2>
-<p><code>examples/config.toml</code> contains an Ollama-style local model and an echo model.</p>
+<h2 id="rehearse-a-literal-reply">Rehearse a literal reply</h2>
+<p>Start in the checkout. Choose a new file each time. <code>--record</code> refuses to overwrite an existing file.</p>
+<pre><code class="language-sh">python3 -m scubadive exec --platform memory --record two-clicks.jsonl &#x27;circle 80,60,12 red\nclick 80,60\nclick 80,60&#x27;
+python3 -m scubadive replay two-clicks.jsonl</code></pre>
+<p><code>exec</code> and <code>parse</code> accept stdin or a string. If the string has no line breaks, they expand literal <code>\n</code>. <code>parse</code> can show a valid prefix for diagnostics. <code>exec</code> rejects a reply with a syntax error before sending any command. An execution error can occur after earlier actions took effect.</p>
+<h2 id="models-and-permissions">Models and permissions</h2>
 <pre><code class="language-sh">python3 -m scubadive --config examples/config.toml models
-python3 -m scubadive --config examples/config.toml run --model echo --platform memory --steps 1 &quot;click&quot;
-python3 -m scubadive --config examples/config.toml run --model local --platform memory &quot;open the terminal&quot;</code></pre>
-<p><code>run &lt;prompt&gt;</code> sends one turn (up to <code>--steps</code> model calls); without a prompt it reads lines from stdin as an interactive loop (<code>:quit</code> to exit). <code>--persist</code> writes history/tasks to <code>Config.store_path()</code> (<code>&lt;data_dir&gt;/scubadive.sqlite3</code>) instead of <code>:memory:</code>. <code>--verbose</code> logs emitted events to stderr.</p>
-<h2 id="run-with-a-command-provider-model">Run with a command-provider model</h2>
-<p><code>config.toml</code>:</p>
-<pre><code class="language-toml">default_model = &quot;cli&quot;
-[[models]]
-id = &quot;cli&quot;
-provider = &quot;command&quot;
-command = [&quot;python3&quot;, &quot;/path/to/my_model.py&quot;]
-reasoning = &quot;low&quot;</code></pre>
-<p><code>my_model.py</code> reads a JSON object on stdin (<code>model, messages, prompt, reasoning</code>) and prints a reply such as <code>move 10,10\nclick</code>.</p>
+python3 -m scubadive --config examples/config.toml run --model echo &quot;rehearse&quot;
+python3 -m scubadive prompt --width 1920 --height 1080</code></pre>
+<p>The example <code>echo</code> always returns the same commands. For a real request, configure your own server and select <code>--model local</code> instead. See <a href="models.html">model transports</a> for what leaves the process. With no prompt, <code>run</code> reads one request per line. Enter <code>:quit</code> to stop. <code>--steps N</code> sets a decision limit, not a success criterion. A failed step makes the turn fail even if the model corrects it later.</p>
+<h3 id="changes-for-existing-callers">Changes for existing callers</h3>
+<ul><li><code>exec</code>, <code>run</code> and <code>Session</code> now rehearse in memory by default. A platform setting alone never authorizes native input. Missing explicit config files are errors. With no configured models, use <code>run --model echo</code> for the demo.</li><li><code>run --live</code> requires an interactive terminal. Check the exact action and current target before typing <code>y</code>. A proposal must be one command. Holds, button-down, timed key presses, confirmation timers, sleep and wait are not accepted. A supplied executor must have no pending confirmation. If an input is held, only <code>release</code> or <code>hangup</code> can pass review. <code>echo</code> cannot use <code>--live</code> or <code>--vision</code>. <code>exec --live</code> is for trusted literal commands only. It does not ask again.</li><li><code>run --vision</code> shares a full display <strong>before</strong> review. Close sensitive windows first. Live review compares the pointer and display size before dispatch. With vision it also compares the captured PNG. A clock or visible review terminal can cause a conservative rejection. Without vision it cannot detect another window at the same coordinates. Neither check locks focus.</li><li>To migrate Python code, pass <code>live=True</code> and a <code>review(command)</code> callback that returns <code>True</code> only on approval. <code>vision=True</code> enables capture. A caller-supplied <code>send(image=...)</code> is itself a request to share that PNG. The low-level <code>DesktopExecutor</code> sends directly to its supplied platform.</li><li>On failure, inspect <code>session.last_error</code> even when the result list is empty. CLI failures exit nonzero. <code>stop</code> and <code>hangup</code> skip the rest of the batch. Call <code>close()</code> to cancel remaining commands and gesture steps. A call already inside the adapter can finish. The executor still attempts to release held keys and buttons. Callers own stores they supply.</li></ul>
 <h2 id="python-embedding">Python embedding</h2>
-<pre><code class="language-python">from scubadive import Config, Session
-from scubadive.platforms.base import MemoryPlatform
-from scubadive.config import ModelSpec
+<pre><code class="language-python">from contextlib import closing
+from scubadive import MemoryPlatform, ModelSpec, Session
 
-model_spec = ModelSpec(id=&quot;echo&quot;, provider=&quot;echo&quot;, extra={&quot;reply&quot;: &quot;move 10,20\nclick&quot;})
-platform = MemoryPlatform()
-session = Session(model_spec, platform=platform, config=Config(models=[model_spec]))
-results = session.send(&quot;click the thing&quot;, max_steps=1)
-for r in results:
-    print(r.command.name, r.ok, r.error, r.detail)
-print(platform.events)          # recorded actions</code></pre>
-<p>Access executor internals for assertions: <code>session.executor.held_keys</code>, <code>session.executor.drawings.nodes</code>, <code>session.executor.screenshot_counter</code>. Use <code>on_event=events.append</code> to collect <code>SessionEvent</code>s.</p>
-<p>Custom callable model:</p>
-<pre><code class="language-python">from scubadive.config import ModelSpec
-from scubadive.models import ScriptModel
-
-spec = ModelSpec(id=&quot;scripted&quot;, provider=&quot;script&quot;, reasoning=&quot;low&quot;)
-model = ScriptModel(spec, fn=lambda messages, **kw: &quot;move 5,5\nclick&quot;)</code></pre>
+screen = MemoryPlatform()
+script = ModelSpec(id=&quot;demo&quot;, provider=&quot;echo&quot;, extra={
+    &quot;reply&quot;: &quot;circle 80,60,12 red\nclick 80,60\nclick 80,60&quot;
+})
+with closing(Session(script, platform=screen)) as session:
+    session.send(&quot;rehearse&quot;)
+    assert not session.last_error
+    assert [r[&quot;effect&quot;] for r in session.record] == [&quot;local&quot;, &quot;dismissed&quot;, &quot;dispatched&quot;]
+    assert sum(e[0] == &quot;click&quot; for e in screen.events) == 1</code></pre>
+<p>A live integrator can pass <code>observe(result)</code> to check the receiving app after input. Return <code>True</code> for a match, <code>False</code> for a mismatch or <code>None</code> when you cannot tell. A mismatch stops the turn. <code>result.ok</code> covers execution only. The standard CLI has no app observer, so its live input remains <code>unverified</code>.</p>
+<h2 id="reading-a-record">Reading a record</h2>
+<p>Each JSON line describes a proposed action by category. The <code>decision</code> says whether Scubadive permitted, rejected or skipped it. The <code>effect</code> distinguishes a local operation, dismissal, dispatch, failure, rejection or skip. <code>reason</code> is a fixed code, never the raw error. <code>evidence</code> separates simulated actions from observed, mismatched or unverified input. <code>none</code> means no such evidence.</p>
+<p>If an action is interrupted, earlier results stay in the record. The attempted action has <code>effect=failed</code> and <code>reason=interrupted</code>. It might already have changed the app. Check the app before retrying. A final <code>release</code> row with <code>reason=cleanup_error</code> means a key or button may still be down.</p>
+<p>A record is a summary, not a screenshot, a restorable session or proof of origin. <code>replay</code> only displays validated rows. It does not load a config or run commands.</p>
 <h2 id="http-engine">HTTP engine</h2>
-<pre><code class="language-sh">python3 -m scubadive --config examples/config.toml serve --host 127.0.0.1 --port 8765 --platform memory</code></pre>
-<pre><code class="language-sh">curl -s localhost:8765/health
-curl -s localhost:8765/v1/models
-SID=$(curl -s -X POST localhost:8765/v1/session | python3 -c &#x27;import sys,json;print(json.load(sys.stdin)[&quot;id&quot;])&#x27;)
-curl -s -X POST localhost:8765/v1/session/$SID/input -H &#x27;Content-Type: application/json&#x27; \
-  -d &#x27;{&quot;text&quot;:&quot;click the button&quot;,&quot;max_steps&quot;:1}&#x27;
-curl -s localhost:8765/v1/session/$SID/events      # drains pending events
-curl -s -X DELETE localhost:8765/v1/session/$SID</code></pre>
-<h2 id="glass-drawings-and-ink-via-session">Glass drawings and ink via Session</h2>
+<p>Start the loopback server with the offline configuration:</p>
+<pre><code class="language-sh">python3 -m scubadive --config examples/config.toml serve</code></pre>
+<p>From a second terminal, create a session, submit one request and close it:</p>
+<pre><code class="language-python">import json
+from urllib.request import Request, urlopen
+
+
+def request(method, path, body=None):
+    payload = json.dumps(body).encode() if body is not None else None
+    req = Request(&quot;http://127.0.0.1:8765/v1/session&quot; + path, payload,
+                  {&quot;Content-Type&quot;: &quot;application/json&quot;}, method=method)
+    with urlopen(req, timeout=10) as response:
+        return json.load(response)
+
+
+path = &quot;/&quot; + request(&quot;POST&quot;, &quot;&quot;, {})[&quot;id&quot;]
+try:
+    reply = request(&quot;POST&quot;, path + &quot;/input&quot;, {&quot;text&quot;: &quot;rehearse&quot;})
+    assert reply[&quot;ok&quot;]
+    print([row[&quot;effect&quot;] for row in reply[&quot;record&quot;]])
+    assert request(&quot;GET&quot;, path + &quot;/events&quot;)[&quot;events&quot;]
+    assert not request(&quot;GET&quot;, path + &quot;/events&quot;)[&quot;events&quot;]
+finally:
+    request(&quot;DELETE&quot;, path)</code></pre>
+<p>Expect <code>['local', 'dismissed', 'dispatched']</code>. The server does not authenticate local clients. Use it on a trusted host only. <code>record</code> omits content, but <code>results</code> and <code>events</code> can contain inputs and model replies. <code>--persist</code> on <code>run</code> saves raw history to SQLite. Do not share those logs as recordings.</p>
+<h2 id="glass-drawings-and-ink-without-a-desktop">Glass drawings and ink without a desktop</h2>
 <pre><code class="language-python">from scubadive.commands import parse_commands
 from scubadive.drawings import DrawingStore
 
@@ -146,13 +157,14 @@ print(codec.frame_tokens(1920, 1080))</code></pre>
 <h2 id="verify-changes">Verify changes</h2>
 <pre><code class="language-sh">python3 -m pytest scubadive/tests -q
 python3 -m compileall -q scubadive
-python3 tools/build_wiki.py --check</code></pre>
+python3 tools/build_wiki.py --check
+python3 tools/build_site.py --check</code></pre>
   </article>
 </div></main>
 
 <footer class="site-footer">
   <div class="container">
-    <p>Scubadive, a clean-room desktop computer-use agent. MIT licensed. Built from this repository by <code>tools/build_site.py</code>.</p>
+    <p>Scubadive is a clean-room Python desktop agent. MIT licensed.</p>
     <nav aria-label="Footer">
       <a href="https://github.com/scubamount/scubadive" target="_blank" rel="noopener">Repository</a>
       <a href="../docs/protocol.html">Protocol</a>

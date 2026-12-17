@@ -1,105 +1,140 @@
 # Recipes
 
-All commands assume the repository root as cwd. `python3 -m scubadive` is
-equivalent to the installed `scubadive` script.
+## Rehearse a literal reply
 
-## Offline: parse and execute a reply
-
-```sh
-python3 -m scubadive parse 'move 10,20\nclick'                 # two JSON commands
-python3 -m scubadive parse --strict --width 1920 --height 1080 'move 10,20\nclick'
-python3 -m scubadive exec --platform memory $'move 10,10\nclick'
-printf 'move 5,5\nscroll -10\n' | python3 -m scubadive parse --width 1920 --height 1080
-```
-
-`parse`/`exec` expand literal `\n` when the argument has no real newline, and
-otherwise treat the argument as real multi-line text. Exit code 1 on parse or
-execution errors; commands before the error still print.
-
-## Print the system prompt
+Start in the checkout. Choose a new file each time. `--record` refuses to
+overwrite an existing file.
 
 ```sh
-python3 -m scubadive prompt --width 1920 --height 1080
+python3 -m scubadive exec --platform memory --record two-clicks.jsonl 'circle 80,60,12 red\nclick 80,60\nclick 80,60'
+python3 -m scubadive replay two-clicks.jsonl
 ```
 
-## Run with a custom model (TOML config)
+`exec` and `parse` accept stdin or a string. If the string has no line breaks,
+they expand literal `\n`. `parse` can show a valid prefix for diagnostics.
+`exec` rejects a reply with a syntax error before sending any command.
+An execution error can occur after earlier actions took effect.
 
-`examples/config.toml` contains an Ollama-style local model and an echo model.
+## Models and permissions
 
 ```sh
 python3 -m scubadive --config examples/config.toml models
-python3 -m scubadive --config examples/config.toml run --model echo --platform memory --steps 1 "click"
-python3 -m scubadive --config examples/config.toml run --model local --platform memory "open the terminal"
+python3 -m scubadive --config examples/config.toml run --model echo "rehearse"
+python3 -m scubadive prompt --width 1920 --height 1080
 ```
 
-`run <prompt>` sends one turn (up to `--steps` model calls); without a prompt
-it reads lines from stdin as an interactive loop (`:quit` to exit). `--persist`
-writes history/tasks to `Config.store_path()` (`<data_dir>/scubadive.sqlite3`)
-instead of `:memory:`. `--verbose` logs emitted events to stderr.
+The example `echo` always returns the same commands. For a real request,
+configure your own server and select `--model local` instead. See
+[model transports](models.md) for what leaves the process. With no prompt,
+`run` reads one request per line. Enter `:quit` to stop. `--steps N` sets
+a decision limit, not a success criterion. A failed step makes the turn fail
+even if the model corrects it later.
 
-## Run with a command-provider model
+### Changes for existing callers
 
-`config.toml`:
-
-```toml
-default_model = "cli"
-[[models]]
-id = "cli"
-provider = "command"
-command = ["python3", "/path/to/my_model.py"]
-reasoning = "low"
-```
-
-`my_model.py` reads a JSON object on stdin
-(`model, messages, prompt, reasoning`) and prints a reply such as `move 10,10\nclick`.
+- `exec`, `run` and `Session` now rehearse in memory by default. A platform
+  setting alone never authorizes native input. Missing explicit config files
+  are errors. With no configured models, use `run --model echo` for the demo.
+- `run --live` requires an interactive terminal. Check the exact action and
+  current target before typing `y`. A proposal must be one command. Holds,
+  button-down, timed key presses, confirmation timers, sleep and wait are not
+  accepted. A supplied executor must have no pending confirmation. If an input
+  is held, only `release` or `hangup` can pass review. `echo` cannot use
+  `--live` or `--vision`. `exec --live` is for trusted literal
+  commands only. It does not ask again.
+- `run --vision` shares a full display **before** review. Close sensitive
+  windows first. Live review compares the pointer and display size before
+  dispatch. With vision it also compares the captured PNG. A clock or visible
+  review terminal can cause a conservative rejection. Without vision it cannot
+  detect another window at the same coordinates. Neither check locks focus.
+- To migrate Python code, pass `live=True` and a `review(command)` callback
+  that returns `True` only on approval. `vision=True` enables capture.
+  A caller-supplied `send(image=...)` is itself a request to share that PNG.
+  The low-level `DesktopExecutor` sends directly to its supplied platform.
+- On failure, inspect `session.last_error` even when the result list is empty.
+  CLI failures exit nonzero. `stop` and `hangup` skip the rest of the batch.
+  Call `close()` to cancel remaining commands and gesture steps. A call already
+  inside the adapter can finish. The executor still attempts to release held
+  keys and buttons. Callers own stores they supply.
 
 ## Python embedding
 
 ```python
-from scubadive import Config, Session
-from scubadive.platforms.base import MemoryPlatform
-from scubadive.config import ModelSpec
+from contextlib import closing
+from scubadive import MemoryPlatform, ModelSpec, Session
 
-model_spec = ModelSpec(id="echo", provider="echo", extra={"reply": "move 10,20\nclick"})
-platform = MemoryPlatform()
-session = Session(model_spec, platform=platform, config=Config(models=[model_spec]))
-results = session.send("click the thing", max_steps=1)
-for r in results:
-    print(r.command.name, r.ok, r.error, r.detail)
-print(platform.events)          # recorded actions
+screen = MemoryPlatform()
+script = ModelSpec(id="demo", provider="echo", extra={
+    "reply": "circle 80,60,12 red\nclick 80,60\nclick 80,60"
+})
+with closing(Session(script, platform=screen)) as session:
+    session.send("rehearse")
+    assert not session.last_error
+    assert [r["effect"] for r in session.record] == ["local", "dismissed", "dispatched"]
+    assert sum(e[0] == "click" for e in screen.events) == 1
 ```
 
-Access executor internals for assertions: `session.executor.held_keys`,
-`session.executor.drawings.nodes`, `session.executor.screenshot_counter`.
-Use `on_event=events.append` to collect `SessionEvent`s.
+A live integrator can pass `observe(result)` to check the receiving app after
+input. Return `True` for a match, `False` for a mismatch or `None` when you
+cannot tell. A mismatch stops the turn. `result.ok` covers execution only.
+The standard CLI has no app observer, so its live input remains `unverified`.
 
-Custom callable model:
+## Reading a record
 
-```python
-from scubadive.config import ModelSpec
-from scubadive.models import ScriptModel
+Each JSON line describes a proposed action by category. The `decision` says
+whether Scubadive permitted, rejected or skipped it. The `effect` distinguishes
+a local operation, dismissal, dispatch, failure, rejection or skip. `reason`
+is a fixed code, never the raw error. `evidence` separates simulated actions
+from observed, mismatched or unverified input. `none` means no such evidence.
 
-spec = ModelSpec(id="scripted", provider="script", reasoning="low")
-model = ScriptModel(spec, fn=lambda messages, **kw: "move 5,5\nclick")
-```
+If an action is interrupted, earlier results stay in the record. The attempted
+action has `effect=failed` and `reason=interrupted`. It might already have
+changed the app. Check the app before retrying. A final `release` row with
+`reason=cleanup_error` means a key or button may still be down.
+
+A record is a summary, not a screenshot, a restorable session or proof of origin.
+`replay` only displays validated rows. It does not load a config or run commands.
 
 ## HTTP engine
 
-```sh
-python3 -m scubadive --config examples/config.toml serve --host 127.0.0.1 --port 8765 --platform memory
-```
+Start the loopback server with the offline configuration:
 
 ```sh
-curl -s localhost:8765/health
-curl -s localhost:8765/v1/models
-SID=$(curl -s -X POST localhost:8765/v1/session | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
-curl -s -X POST localhost:8765/v1/session/$SID/input -H 'Content-Type: application/json' \
-  -d '{"text":"click the button","max_steps":1}'
-curl -s localhost:8765/v1/session/$SID/events      # drains pending events
-curl -s -X DELETE localhost:8765/v1/session/$SID
+python3 -m scubadive --config examples/config.toml serve
 ```
 
-## Glass drawings and ink via Session
+From a second terminal, create a session, submit one request and close it:
+
+```python
+import json
+from urllib.request import Request, urlopen
+
+
+def request(method, path, body=None):
+    payload = json.dumps(body).encode() if body is not None else None
+    req = Request("http://127.0.0.1:8765/v1/session" + path, payload,
+                  {"Content-Type": "application/json"}, method=method)
+    with urlopen(req, timeout=10) as response:
+        return json.load(response)
+
+
+path = "/" + request("POST", "", {})["id"]
+try:
+    reply = request("POST", path + "/input", {"text": "rehearse"})
+    assert reply["ok"]
+    print([row["effect"] for row in reply["record"]])
+    assert request("GET", path + "/events")["events"]
+    assert not request("GET", path + "/events")["events"]
+finally:
+    request("DELETE", path)
+```
+
+Expect `['local', 'dismissed', 'dispatched']`. The server does not authenticate
+local clients. Use it on a trusted host only. `record` omits content, but
+`results` and `events` can contain inputs and model replies. `--persist` on
+`run` saves raw history to SQLite. Do not share those logs as recordings.
+
+## Glass drawings and ink without a desktop
 
 ```python
 from scubadive.commands import parse_commands
@@ -164,4 +199,5 @@ print(codec.frame_tokens(1920, 1080))
 python3 -m pytest scubadive/tests -q
 python3 -m compileall -q scubadive
 python3 tools/build_wiki.py --check
+python3 tools/build_site.py --check
 ```

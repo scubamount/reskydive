@@ -1,145 +1,116 @@
 # Scubadive
 
-Scubadive is a clean-room desktop computer-use agent in Python 3.11+. It gives
-any model you supply a line-based desktop command language, an executor that
-runs offline against a memory backend, and native backends for macOS, Linux,
-WSL, and Windows.
+**Give your AI a desktop.** Connect your own model to the mouse, keyboard
+and screen through Python. For apps without an API, your model can propose
+commands using the same menus and dialogs you use.
 
-- **No runtime dependencies:** Python 3.11+ standard library only.
-- **Pluggable models:** Ollama, vLLM, LM Studio, llama.cpp, any
-  OpenAI-compatible endpoint, local CLI commands, in-process callables, or the
-  offline echo model.
-- **Cross-platform backends:** macOS, Linux/Omarchy (Wayland/Hyprland and
-  X11), WSL, native Windows, plus an in-memory platform for tests and demos.
-- **Evidence-backed:** the command language, error strings, and wire
-  vocabulary follow `FINDINGS.md` (reverse-engineered from the original app)
-  and `docs/PROTOCOL.md` (the observable contract).
-- **LLM wiki:** `llm-wiki/` is a machine-readable documentation set with
-  generated reference pages and a SHA-256 manifest.
+![Scubadive highlights Export in a simulated report editor.](site/assets/og-card.png)
 
-Project site: <https://scubamount.github.io/scubadive/>
+[Project site](https://scubamount.github.io/scubadive/) · [Command language](llm-wiki/command-language.md) · [Python and HTTP examples](llm-wiki/recipes.md)
 
-![Scubadive social card](site/assets/og-card.png)
+## Try the export walkthrough
 
-## Quick start
+Open [the local site](site/dist/index.html) in a browser. The desktop cycles
+through an export, a guide to the chart tool and a test of the Cancel button.
+Choose **Pause** to inspect a step. With reduced motion enabled, choose **Play**
+to start. Select **Watch it work** and scroll to follow the export from the
+File menu to Documents. The examples do not access your files or call a model.
+
+From a checkout with Python 3.11 or newer, run the same input commands:
 
 ```sh
-python3 -m pytest scubadive/tests -q                 # 91 tests
-python3 -m scubadive platforms                       # list backends + detected platform
-python3 -m scubadive parse 'move 10,20\nclick'       # parse a reply into JSON commands
-python3 -m scubadive exec --platform memory $'move 10,10\nclick'
-python3 -m scubadive prompt --width 1920 --height 1080
-python3 -m scubadive run --config examples/config.toml "open Safari"
-python3 -m scubadive serve --port 8765 --platform memory
+python3 -m scubadive exec --platform memory 'move 92,60\nclick 92,60\nclick 126,165\nclick 296,165\ntext Reef survey\nclick 431,252\nclick 552,73'
 ```
 
-Install the console script with `pip install -e .`, or run
-`python3 -m scubadive` from the checkout.
+Each line reports `dispatched` with `simulated` evidence. The CLI records
+input events in memory. Only the site demo adds a simulated editor and folder.
+No PDF is written. See [recipes](llm-wiki/recipes.md) for recording and replay.
 
-## CLI
+## Choose what runs
 
-| Command | Purpose |
-| --- | --- |
-| `scubadive platforms` | List platform backends with capabilities and the detected platform |
-| `scubadive models` | List configured models from the config file |
-| `scubadive parse TEXT` | Parse a reply into commands (`--strict`, `--width/--height`) |
-| `scubadive exec TEXT` | Execute a reply (`--platform`) |
-| `scubadive run [PROMPT]` | One-turn or interactive session (`--model`, `--platform`, `--steps`, `--persist`, `--verbose`) |
-| `scubadive prompt` | Print the system prompt (`--width`, `--height`) |
-| `scubadive serve` | Run the local HTTP engine (`--host`, `--port`, `--platform`) |
+**Literal commands.** `exec` reads commands from an argument or stdin. It
+rehearses them in memory by default. `parse` shows the parsed commands without
+executing them. `python3 -m pip install .` installs the `scubadive` command.
 
-`parse` and `exec` read stdin when no TEXT is given and expand literal `\n`
-into line breaks when the argument contains no real newline.
+**A model.** The [example config](examples/config.toml) defaults to `echo`,
+a fixed reply that ignores the request. Put `--config` before the subcommand.
 
-## Configuration
-
-Config is TOML or JSON (`--config PATH`, `$SCUBADIVE_CONFIG`, or
-`~/.config/scubadive/config.toml`). See [`examples/config.toml`](examples/config.toml).
-
-```toml
-default_model = "local"
-
-[[models]]
-id = "local"
-provider = "openai-compatible"
-model = "qwen2.5-vl:7b"
-base_url = "http://localhost:11434/v1"
-api_key_env = "OLLAMA_API_KEY"
-
-[[models]]
-id = "echo"
-provider = "echo"
-[models.extra]
-reply = "move 10,10\nclick"
+```sh
+python3 -m scubadive --config examples/config.toml models
+python3 -m scubadive --config examples/config.toml run --model echo "rehearse"
 ```
 
-Providers: `openai-compatible` (POST `<base_url>/chat/completions`, vision
-`image_url` data URLs), `command` (argv command; JSON prompt on stdin, reply on
-stdout), `script` (in-process callable), `echo` (offline deterministic).
+To try your own model, set `base_url` and `model` to match a running
+OpenAI-compatible server. This request sends text to that server. It still
+uses a simulated mouse.
 
-## Library usage
+```sh
+python3 -m scubadive --config examples/config.toml run --model local "Move to 80,60 and inspect the pointer."
+```
+
+**Python.** Swap the fixed reply for a [provider](llm-wiki/models.md) or a
+Python object with `complete(messages)`. Test the receiving side separately:
 
 ```python
-from scubadive import Config, Session
-from scubadive.config import ModelSpec
-from scubadive.platforms.base import MemoryPlatform
+from contextlib import closing
+from scubadive import MemoryPlatform, ModelSpec, Session
 
-spec = ModelSpec(id="echo", provider="echo", extra={"reply": "move 10,20\nclick"})
-platform = MemoryPlatform()
-session = Session(spec, platform=platform, config=Config(models=[spec]))
-results = session.send("click the thing")
-print([(r.command.name, r.ok) for r in results])
-print(platform.events)
+screen = MemoryPlatform()
+script = ModelSpec(id="demo", provider="echo", extra={
+    "reply": "move 92,60\nclick 92,60"
+})
+with closing(Session(script, platform=screen)) as session:
+    session.send("Find and open File")
+    assert not session.last_error
+    assert screen.events[-1] == ("click", "left", 1, 92, 60)
 ```
 
-## Repository map
+## Before using a desktop
 
-| Path | Contents |
+| Option | What it permits |
 | --- | --- |
-| `FINDINGS.md` | Reverse-engineering findings for the original macOS app |
-| `rea-evidence/` | Raw RE artifacts (strings, reflection, Mach-O summary, xrefs, function index) |
-| `docs/PROTOCOL.md` | Wire, command, and store contract reproduced by the package |
-| `docs/ARCHITECTURE.md` | Implementation walkthrough |
-| `scubadive/` | Clean-room package (`commands`, `executor`, `drawings`, `platforms/`, `models`, `session`, `store`, `protocol`, `codec`, `cli`, `server`) |
-| `scubadive/tests/` | pytest suite (91 tests, offline) |
-| `llm-wiki/` | LLM-oriented wiki (curated guides, generated references, `manifest.json`) |
-| `site/` | Project site source and build script |
-| `tools/build_wiki.py` | Regenerates the wiki's generated pages (`--check` for CI) |
-| `tools/build_site.py` | Renders the project site from repository facts and the wiki |
-| `tools/findrefs.py` | ARM64 code-reference scanner used during RE |
-| `examples/config.toml` | Sample user-model configuration |
+| `run --vision` | Sends the full display to the selected model before each decision. Input stays simulated unless you also select `--live`. |
+| `run --live` | Asks for approval in a terminal before each self-contained command. No automatic screenshots without `--vision`. |
+| `exec --live` | Sends your literal commands directly, without a review prompt. Do not pipe model output here. Add `--vision` for capture commands. |
+| `serve` | Accepts local HTTP requests. Only simulated input. Its configured provider can still receive requests. |
 
-## Documentation
+`dispatched` means the adapter accepted the action. It does not prove an app
+changed. The [platform guide](llm-wiki/platforms.md) separates installation,
+helper checks and native tests for Linux, macOS, Windows and WSL.
 
-- [`llm-wiki/index.md`](llm-wiki/index.md): start here for the overview, agent
-  guide, architecture, command language, models, platforms, recipes, glossary,
-  and generated references (CLI, config, events, errors, symbols, schema, tests).
-- [`docs/PROTOCOL.md`](docs/PROTOCOL.md): the observable contract.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how the package is put together.
-- [`FINDINGS.md`](FINDINGS.md): what was discovered in the original app.
+Only the `--record` file omits prompts, typed content, coordinates and images.
+The terminal, HTTP results, events and optional `--persist` history can contain
+private text. See [review limits and migration notes](llm-wiki/recipes.md).
 
 ## Development
 
+To reuse the four scroll scenes as a 12-second [HyperFrames composition](https://hyperframes.heygen.com/developers/overview),
+run `python3 tools/export_walkthrough.py export.html` with a new output path.
+The HTML embeds the illustration and fonts. Preview it in a browser or load it
+in a HyperFrames host with the runtime enabled to seek between scenes. The
+site uses native scrolling and needs no player or network request for playback.
+
+Install `pytest` for tests. The Python core uses the standard library. Native
+input and capture have separate dependencies.
+
 ```sh
-python3 -m pytest scubadive/tests -q     # run tests
-python3 -m compileall -q scubadive       # syntax check
-python3 tools/build_wiki.py              # regenerate generated wiki pages
-python3 tools/build_wiki.py --check      # fail if the wiki is stale
-python3 tools/build_site.py              # rebuild site/dist
-python3 tools/build_site.py --check      # fail if the site is stale
+python3 -m pytest scubadive/tests -q
+python3 -m compileall -q scubadive
+python3 tools/build_wiki.py --check
+python3 tools/build_site.py --check
 ```
 
-Generated wiki pages are rebuilt whenever CLI flags, config dataclasses, event
-tuples, schema, error strings, or tests change.
+After changing the source or guides, run both generators without `--check`,
+wiki first. The [wiki index](llm-wiki/index.md) links to the generated CLI,
+configuration, error, event, schema and test references.
 
-## Scope and non-goals
+## Origins and scope
 
-This is a clean-room implementation of the observable behavior: command
-language and semantics, desktop-control executor (holds, confirmation,
-annotation dismissal), glass drawing/ink node model, the v1 event vocabulary,
-task store snapshots, and the model/platform/session loop. WebRTC/audio
-transport, native glass overlays, account auth/telemetry, and remote pairing
-are out of scope (see `llm-wiki/overview.md`).
+Scubadive is a clean-room Python implementation of a desktop command language.
+The [research notes](FINDINGS.md) and [evidence](rea-evidence/) describe the
+original app. The [protocol](docs/PROTOCOL.md) and [architecture](docs/ARCHITECTURE.md)
+describe this package. Drawings are data, not native overlays. There is no
+microphone, WebRTC session, sign-in or remote pairing.
 
 ## License
 

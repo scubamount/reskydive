@@ -71,12 +71,12 @@ class Config:
     def load(cls, path: "str | Path | None" = None) -> "Config":
         """Load config from JSON or TOML (or the default config directory)."""
         if path is None:
-            path = os.environ.get("SCUBADIVE_CONFIG") or (
-                Path.home() / ".config" / "scubadive" / "config.toml"
-            )
-        p = Path(path)
-        if not p.exists():
-            return cls.default()
+            path = os.environ.get("SCUBADIVE_CONFIG")
+        if path is None:
+            path = Path.home() / ".config" / "scubadive" / "config.toml"
+            if not path.exists():
+                return cls.default()
+        p = Path(path).expanduser()
         raw = p.read_bytes()
         if p.suffix == ".json":
             data = json.loads(raw.decode("utf-8"))

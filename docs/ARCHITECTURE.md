@@ -21,71 +21,64 @@ scubadive/
   store.py             TaskStore (SQLite v2 schema), TaskRecord, notes, history
   protocol.py          Scubadive v1 events, WireEvent codec, EventDecoder
   codec.py             PCM/Opus, Annex B AVC/HEVC, frame-token estimate
-  cli.py               argparse CLI (platforms/models/parse/exec/run/prompt/serve)
+  records.py           action metadata and non-executing playback
+  cli.py               argparse CLI, input review, recording and replay
   server.py            stdlib HTTP engine (ThreadingHTTPServer)
   platforms/
     __init__.py        detect_platform, get_platform, has_tool
     base.py            Protocol, PlatformCapabilities, DisplayInfo, Screenshot,
                        PointerState, MemoryPlatform
-    macos.py           Quartz/PyObjC + screencapture/osascript/pbcopy fallback
-    linux.py           ydotool/grim (Wayland/Omarchy) + xdotool/xrandr fallback
+    macos.py           Quartz input and macOS capture tools
+    linux.py           separate Wayland and X11 helper paths
     wsl.py             PowerShell/User32 interop, System.Drawing screenshots
     windows.py         WSLPlatform subclass with native Windows profile
-  tests/               pytest suite (offline; 91 tests)
+  tests/               focused checks for the package and developer tools
 ```
 
 ## Dependency direction
 
-```
-geometry -> commands -> executor -> drawings (commands/geometry)
-                     -> platforms (geometry)
-config -> models -> session -> cli/server
-store, protocol, prompts, codec are leaves (no cycles)
-```
-
-Dependencies are one-way: `geometry` has no imports from the package;
-`commands` imports only `geometry`; `executor` imports `commands`, `drawings`,
-`geometry`, `platforms.base`; `session` wires models, executor, prompts,
-drawings, store; `cli`/`server` are thin front ends. `codec`, `protocol`, and
-`prompts` are standalone.
+`cli` and `server` call `Session`. The session coordinates a model, its
+observation source and its input target. `commands` validates picture geometry;
+`executor` applies commands to the platform, `DrawingStore` or `TaskStore`.
+`records` projects results onto a fixed vocabulary for offline inspection.
+`protocol` and `codec` do not start a media or network session.
 
 ## One session turn
 
-```
-Session.send(text, max_steps=1)
-  emit input.text.append; append ChatMessage(user); store.append_history("user_text")
-  loop step in range(max_steps):
-    messages = [system] + history[-history_turns*2:]
-    reply = model.complete(messages)           # ModelError -> emit model.error, raise
-    emit model.reply; append assistant message; store assistant_text history
-    pic = platform.picture()
-    commands, err = parse_reply(reply, pic, max_bytes=config.max_command_bytes)
-    emit command.error if err
-    if commands:
-      emit computer.commands
-      results = executor.execute_reply(commands, pic)
-      emit computer.command.results per result
-      store command_result history
-      stop on successful hangup
-    else:
-      emit reply.no_commands
-    if step+1 < max_steps and commands and not stopped:
-      append user message with screenshot base64 image, loop again
-```
+1. `Session.send` serializes a turn. It stores the user text and starts a
+   fresh list of action records. The default target is `MemoryPlatform`.
+2. With `vision=True`, capture the display before the first decision and
+   before each retry. Without live input, route actions to a separate virtual
+   screen of the same size. Only the current model request gets the image.
+3. Send the goal, recent request/reply pairs and previous command feedback.
+   A failed provider call adds no unmatched request to model history. The CLI
+   and `model.error` event omit provider exception text. Parse and validate
+   the whole reply. A diagnostic prefix is never permission to run it.
+4. For live input, require one self-contained command and an affirmative review.
+   Check for pending confirmations and held inputs before and after review.
+   Refuse a changed pointer, picture size or, in visual mode, display image.
+5. Execute through `DesktopExecutor`. Stop the batch at a failure or hangup.
+   Emit results and compare live input with `observe(result)` if supplied.
+   A negative observation stops the turn. Dispatch alone remains unverified.
+6. Save a content-free summary in `record` and raw feedback in the task store.
+   Stop on a veto, blank reply, hangup or the step limit. A later successful
+   retry does not erase a previous error in `last_error`.
 
-`Session` accepts a `ChatModel`, a model id string, a `ModelSpec`, or any
-object with `.complete(messages)`. It defaults to `config.default_model`, a
-`ModelRegistry` built from `config.models`, a platform from config/detection,
-and an in-memory `TaskStore`.
+`close()` signals cancellation before waiting for the turn lock. A model call,
+review or adapter call already in progress can finish. The executor checks
+between gesture steps. For example, closing during a move prevents the click
+that would follow it. Cancellation cannot undo input already sent.
+Cleanup attempts every release, retains failed holds and stops the executor
+on failure. The session closes only a store it created.
 
 ## Executor semantics
 
 - Dispatch is `_exec_<command.name>`; missing handler raises
   `ExecutorError("Unsupported Scubadive command ...")`.
-- `execute_reply` runs commands in order. On the first `ExecutorError`:
-  `release_all()`, record the failed command, then append skipped results for
-  the remaining commands with `detail={"skipped": True}` and the standard
-  "rest of the affected reply was skipped" message.
+- `execute_reply` reports each result to `on_result` before starting the
+  next command. An error stops dispatch and triggers
+  cleanup. `stop` and `hangup` release holds and stop the executor. Later
+  commands get `detail={"skipped": True}`. There is no rollback of prior input.
 - Hold state: `held_keys`, `held_modifiers`, `held_buttons` (lists). Mouse
   button holds enforce `Mouse button is already held.` /
   `Mouse button is not held.`; keys/modifiers enforce
@@ -106,10 +99,11 @@ and an in-memory `TaskStore`.
   other presets use `base * log1p(distance/600)/ln(2)` where
   `base = 600/preset*1000` ms.
 - Screenshots append to `screenshots` and increment `screenshot_counter`;
-  region commands keep the region in the detail.
+  native region commands require a crop from the source. A simulated capture
+  on the memory backend contains no pixels.
 - Drawings/ink require a current display picture (`Skipped command without a
   current display picture.`).
-- `task` returns its action/id/reason; `hangup`/`stop` sets `stopped`;
+- `task` updates the attached store or fails without one;
   `inspect` reports pointer, holds, and drawing count.
 
 ## Drawings and ink
@@ -177,10 +171,14 @@ revision increments on every mutation via `_bump_state`.
   `_read_reply_text` (stdin or argv; literal `\n` expansion when no real
   newline); `cmd_run` sets up registry/platform/session and either runs one
   prompt or loops on stdin; `cmd_serve` delegates to `server.serve`.
-- **HTTP**: `_App` holds config, registry (always includes `echo`), platform
-  name, and an in-memory session table. Endpoints are thin wrappers around
-  `Session.send`/`events`; `/v1/session/<id>/events` drains the event list
-  under the app lock.
+- **HTTP**: `_App` holds server-side configuration and an in-memory session
+  table. Separate sessions can run concurrently. The per-session lock covers
+  input, event drains and close. A drain clears the existing queue in place.
+  The server uses only simulated input. See [HTTP details](PROTOCOL.md).
+- **Records**: the CLI writes one JSON object per action to an exclusively
+  created file. The HTTP response includes the same rows in `record`. These
+  summaries exclude arguments, prompts, provider output and images. That
+  exclusion does not apply to normal command output, events or the SQLite store.
 
 ## Testing strategy
 
@@ -193,4 +191,6 @@ revision increments on every mutation via `_bump_state`.
 - CLI/HTTP tests (`test_cli_server.py`).
 - Dry-run platform tests (`test_platforms.py`).
 
-All 91 tests run offline and finish in a few seconds.
+`tools/smoke_install.py` checks an installed wheel outside the source tree.
+`tools/smoke_x11.py` requires an isolated virtual X server. A dry run or an
+installed-package check does not establish native input or capture support.

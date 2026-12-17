@@ -90,7 +90,7 @@ def _sig(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
     return f"({_fmt_args(node.args)}){returns}"
 
 
-def _doc_first(node: ast.AST) -> str:
+def _doc_first(node: ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) -> str:
     doc = ast.get_docstring(node) or ""
     return doc.strip().splitlines()[0].strip() if doc.strip() else ""
 
@@ -119,7 +119,7 @@ def build_reference_symbols() -> str:
                 head = f"### `class {node.name}`" + (f"({bases})" if bases else "")
                 lines.append(head)
                 lines.append("")
-                lines.append(f"- Line {node.lineno}. {_doc_first(node)}")
+                lines.append(f"- Line {node.lineno}. {_doc_first(node)}".rstrip())
                 for item in node.body:
                     if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         if item.name.startswith("_") and item.name not in (
@@ -222,6 +222,7 @@ def build_reference_events() -> str:
         "# Reference: wire events",
         "",
         "Scubadive v1 JSON event vocabulary from `scubadive.protocol`.",
+        "These are reference names, not a list of HTTP server features.",
         "",
         f"- `MAX_EVENT_BYTES` = {protocol.MAX_EVENT_BYTES} bytes",
         "- Event shape: JSON object with string `type`; optional `event_id`, `observed_at_ntp_ms`.",
@@ -318,7 +319,7 @@ def build_reference_config() -> str:
         "| --- | --- |",
         "| `SCUBADIVE_CONFIG` | Default config path when `--config` is not passed |",
         "| `SCUBADIVE_DATA_DIR` | Default data directory (contains `scubadive.sqlite3`) |",
-        "| `SCUBADIVE_PLATFORM` | Platform override (`macos`, `linux`, `wsl`, `windows`, `memory`) |",
+        "| `SCUBADIVE_PLATFORM` | Override detection only. Does not enable native input or capture. |",
         "| `SCUBADIVE_MODEL_API_KEY` | Set for command models when an API key is configured |",
         "| `OPENAI_BASE_URL` | Fallback base URL for `openai-compatible` models |",
         "",
@@ -328,11 +329,13 @@ def build_reference_config() -> str:
         "## Loading",
         "",
         "- `Config.load(path)` reads `.json` or `.toml` (TOML via `tomllib`).",
-        "- If the path does not exist, returns `Config.default()`.",
+        "- Missing `--config` and `SCUBADIVE_CONFIG` paths are errors. Only a missing implicit default uses `Config.default()`.",
+        "- `exec` and `Session` cap the UTF-8 reply at the smaller of `max_command_bytes` and `max_reply_bytes`.",
+        "- `max_picture_points`, `permanent_memory_words`, `words_per_note` and `notes_per_task` are not enforced quotas.",
         "- Default path: `$SCUBADIVE_CONFIG` or `~/.config/scubadive/config.toml`.",
         "- `Config.from_dict(data)` / `Config.to_dict()` round-trip.",
         "- `Config.model(id)` resolves a `ModelSpec`; with no models configured and",
-        "  no id requested it returns the built-in `echo` model.",
+        "  no id requested it returns an empty echo spec. CLI `run` requires explicit `--model echo` for the built-in demo.",
         "",
     ]
     return "\n".join(lines)
@@ -351,9 +354,9 @@ def build_reference_cli() -> str:
         "",
     ]
     sub_actions = [
-        a
+        a.choices
         for a in parser._actions
-        if hasattr(a, "choices") and isinstance(a.choices, dict)
+        if isinstance(a.choices, dict)
     ]
     lines.append("## Global options")
     lines.append("")
@@ -362,7 +365,7 @@ def build_reference_cli() -> str:
             lines.append(f"- `{'`, `'.join(a.option_strings)}`: {a.help or ''}")
     lines.append("")
     if sub_actions:
-        choices = sub_actions[0].choices
+        choices = sub_actions[0]
         for name, sp in choices.items():
             lines.append(f"## `scubadive {name}`")
             lines.append("")
@@ -443,12 +446,12 @@ def build_reference_tests() -> str:
             and node.name.startswith("test_")
         ]
         total += len(names)
-        lines.append(f"## `{rel(path)}` ({len(names)} tests)")
+        lines.append(f"## `{rel(path)}` ({len(names)} functions)")
         lines.append("")
         for n in names:
             lines.append(f"- `{n}`")
         lines.append("")
-    lines.insert(4, f"Total tests: **{total}**")
+    lines.insert(4, f"Test functions: **{total}**. Parameterized cases and skips depend on the run.")
     lines.insert(5, "")
     return "\n".join(lines)
 

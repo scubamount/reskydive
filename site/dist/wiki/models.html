@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Models (user supplied) | Scubadive wiki</title>
+  <title>Models | Scubadive wiki</title>
   <meta name="description" content="User-supplied model providers and how to configure or add one.">
   <link rel="canonical" href="https://scubamount.github.io/scubadive/wiki/models.html">
-  <meta property="og:title" content="Models (user supplied) | Scubadive wiki">
+  <meta property="og:title" content="Models | Scubadive wiki">
   <meta property="og:description" content="User-supplied model providers and how to configure or add one.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://scubamount.github.io/scubadive/wiki/models.html">
@@ -14,15 +14,22 @@
   <meta property="og:image" content="https://scubamount.github.io/scubadive/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Scubadive social card: a clean-room desktop computer-use agent, with a command bench open on the report.">
+  <meta property="og:image:alt" content="Give your AI a desktop. Scubadive highlights Export in an illustrated report editor.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Models (user supplied) | Scubadive wiki">
+  <meta name="twitter:title" content="Models | Scubadive wiki">
   <meta name="twitter:description" content="User-supplied model providers and how to configure or add one.">
   <meta name="twitter:image" content="https://scubamount.github.io/scubadive/assets/og-card.png">
-  <meta name="twitter:image:alt" content="Scubadive social card: a clean-room desktop computer-use agent, with a command bench open on the report.">
+  <meta name="twitter:image:alt" content="Give your AI a desktop. Scubadive highlights Export in an illustrated report editor.">
   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
   <link rel="preload" href="../assets/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../assets/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try {
+      const pref = localStorage.getItem("scubadive-theme");
+      if (pref === "night" || (!pref && matchMedia("(prefers-color-scheme: dark)").matches))
+        document.documentElement.dataset.theme = "night";
+    } catch { /* The theme switch also works without storage. */ }
+  </script>
   <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body class="">
@@ -32,10 +39,10 @@
   <div class="container">
     <a class="wordmark" href="../index.html" aria-label="Scubadive home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M4 10V4h6M22 4h6v6M28 22v6h-6M10 28H4v-6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8v16M8 16h16" stroke="currentColor" stroke-width="1.2" opacity=".5"/><rect x="12.5" y="12.5" width="7" height="7" fill="#FF6B45"/></svg><span>Scubadive</span></a>
     <nav class="primary-nav" aria-label="Primary">
+      <a href="../index.html#run">Run</a>
       <a href="../index.html#language">Language</a>
       <a href="../index.html#inside">Inside</a>
       <a href="../index.html#evidence">Evidence</a>
-      <a href="../index.html#run">Run</a>
       <a href="../index.html#wiki">Wiki</a>
       <a href="https://github.com/scubamount/scubadive" target="_blank" rel="noopener">GitHub</a>
     </nav>
@@ -44,37 +51,24 @@
 </header>
 <main id="main">
 <div class="container wiki-layout">
-  <nav class="wiki-sidebar" aria-label="Documentation"><h2>Guides</h2><ul><li><a href="overview.html">overview<span class="page-desc">What the project is, how it is laid out, and how to run it.</span></a></li><li><a href="agent-guide.html">agent-guide<span class="page-desc">How an LLM/agent should read this wiki and use the package.</span></a></li><li><a href="architecture.html">architecture<span class="page-desc">Module map, data flow, and the session loop.</span></a></li><li><a href="command-language.html">command-language<span class="page-desc">The line-based desktop command language and its semantics.</span></a></li></ul><h2>Topics</h2><ul><li><a href="models.html" aria-current="page">models<span class="page-desc">User-supplied model providers and how to configure or add one.</span></a></li><li><a href="platforms.html">platforms<span class="page-desc">Platform backends, capabilities, and platform dependencies.</span></a></li><li><a href="recipes.html">recipes<span class="page-desc">Copy-paste usage recipes for CLI, Python, HTTP, and models.</span></a></li><li><a href="glossary.html">glossary<span class="page-desc">Terms used across the codebase and findings.</span></a></li></ul><h2>Reference</h2><ul><li><a href="reference-cli.html">reference-cli<span class="page-desc">Auto-generated CLI command and option reference (from scubadive.cli).</span></a></li><li><a href="reference-config.html">reference-config<span class="page-desc">Auto-generated Config / ModelSpec fields and defaults.</span></a></li><li><a href="reference-events.html">reference-events<span class="page-desc">Auto-generated Scubadive v1 event vocabulary and limits.</span></a></li><li><a href="reference-errors.html">reference-errors<span class="page-desc">Auto-generated user-facing error strings with source locations.</span></a></li><li><a href="reference-schema.html">reference-schema<span class="page-desc">Auto-generated SQLite schema and TaskRecord fields.</span></a></li><li><a href="reference-tests.html">reference-tests<span class="page-desc">Auto-generated test inventory grouped by test module.</span></a></li><li><a href="reference-symbols.html">reference-symbols<span class="page-desc">Auto-generated module, class, and function index with docstrings.</span></a></li></ul><h2>Documents</h2><ul><li><a href="../docs/protocol.html">Protocol contract<span class="page-desc">docs/PROTOCOL.md</span></a></li><li><a href="../docs/architecture.html">Architecture<span class="page-desc">docs/ARCHITECTURE.md</span></a></li><li><a href="../findings.html">Reverse-engineering findings<span class="page-desc">FINDINGS.md</span></a></li></ul><h2>Site</h2><ul><li><a href="../index.html">Home<span class="page-desc">Overview, bench, and source facts</span></a></li></ul></nav>
+  <nav class="wiki-sidebar" aria-label="Documentation"><h2>Guides</h2><ul><li><a href="overview.html">overview<span class="page-desc">What the project is, how it is laid out, and how to run it.</span></a></li><li><a href="agent-guide.html">agent-guide<span class="page-desc">How an LLM/agent should read this wiki and use the package.</span></a></li><li><a href="architecture.html">architecture<span class="page-desc">Module map, data flow, and the session loop.</span></a></li><li><a href="command-language.html">command-language<span class="page-desc">The line-based desktop command language and its semantics.</span></a></li></ul><h2>Topics</h2><ul><li><a href="models.html" aria-current="page">models<span class="page-desc">User-supplied model providers and how to configure or add one.</span></a></li><li><a href="platforms.html">platforms<span class="page-desc">Platform backends, capabilities, and platform dependencies.</span></a></li><li><a href="recipes.html">recipes<span class="page-desc">Copy-paste usage recipes for CLI, Python, HTTP, and models.</span></a></li><li><a href="glossary.html">glossary<span class="page-desc">Terms used across the codebase and findings.</span></a></li></ul><h2>Reference</h2><ul><li><a href="reference-cli.html">reference-cli<span class="page-desc">Auto-generated CLI command and option reference (from scubadive.cli).</span></a></li><li><a href="reference-config.html">reference-config<span class="page-desc">Auto-generated Config / ModelSpec fields and defaults.</span></a></li><li><a href="reference-events.html">reference-events<span class="page-desc">Auto-generated Scubadive v1 event vocabulary and limits.</span></a></li><li><a href="reference-errors.html">reference-errors<span class="page-desc">Auto-generated user-facing error strings with source locations.</span></a></li><li><a href="reference-schema.html">reference-schema<span class="page-desc">Auto-generated SQLite schema and TaskRecord fields.</span></a></li><li><a href="reference-tests.html">reference-tests<span class="page-desc">Auto-generated test inventory grouped by test module.</span></a></li><li><a href="reference-symbols.html">reference-symbols<span class="page-desc">Auto-generated module, class, and function index with docstrings.</span></a></li></ul><h2>Documents</h2><ul><li><a href="../docs/protocol.html">Protocol contract<span class="page-desc">docs/PROTOCOL.md</span></a></li><li><a href="../docs/architecture.html">Architecture<span class="page-desc">docs/ARCHITECTURE.md</span></a></li><li><a href="../findings.html">Reverse-engineering findings<span class="page-desc">FINDINGS.md</span></a></li></ul><h2>Site</h2><ul><li><a href="../index.html">Home<span class="page-desc">Overview, desktop demos, and source facts</span></a></li></ul></nav>
   <article class="wiki-article">
     <p class="wiki-back"><a href="../index.html#wiki">Back to the wiki index</a></p>
-    <h1 id="models-user-supplied">Models (user supplied)</h1>
-<p><code>scubadive/models.py</code> + <code>scubadive/config.py</code>. The package never talks to an OpenAI-hosted service unless you configure one. All models implement <code>ChatModel.complete(messages: list[ChatMessage], **kwargs) -&gt; str</code>.</p>
-<p><code>ChatMessage(role, content="", image=None, name="")</code> where <code>image</code> is base64 PNG/JPEG for vision-capable providers.</p>
+    <h1 id="models">Models</h1>
+<p>The same command parser handles model output and literal input. <code>run</code> needs a configured model or the explicit offline demo. The repository's <a href="https://github.com/scubamount/scubadive/blob/main/examples/config.toml" target="_blank" rel="noopener">example config</a> selects <code>echo</code> by default.</p>
+<pre><code class="language-sh">python3 -m scubadive --config examples/config.toml models
+python3 -m scubadive --config examples/config.toml run --model echo &quot;rehearse&quot;</code></pre>
+<p><code>echo</code> returns fixed commands. It does not interpret requests. To try another model, set <code>model</code> and <code>base_url</code> for the <code>local</code> entry and use <code>--model local</code>. The server must already be running. Use <code>api_key_env</code> to reference a variable when authentication is necessary. Keep keys out of config files.</p>
+<h2 id="what-the-provider-receives">What the provider receives</h2>
+<p>A request includes the command instructions, saved global notes if present, recent conversation, the goal and previous results. Without vision there is no automatic capture. <code>run --vision</code> adds a <strong>full display</strong> before each decision, including the first. Model input leaves the process even when desktop actions are simulated. Use an endpoint you trust. Scubadive does not control its logs.</p>
 <h2 id="providers">Providers</h2>
 <div class="table-scroll"><table><thead><tr><th><code>provider</code> value</th><th>Class</th><th>Behaviour</th></tr></thead><tbody><tr><td><code>echo</code></td><td><code>EchoModel</code></td><td>Pops <code>spec.extra["replies"]</code> (list) or returns <code>spec.extra["reply"]</code>; otherwise <code>""</code>. Offline, deterministic.</td></tr><tr><td><code>openai-compatible</code> (also <code>openai</code>, <code>openai_compatible</code>, <code>http</code>)</td><td><code>OpenAICompatibleModel</code></td><td>POST <code>&lt;base_url&gt;/chat/completions</code>, OpenAI chat body, optional <code>Authorization: Bearer &lt;key&gt;</code>, returns <code>choices[0].message.content</code></td></tr><tr><td><code>command</code> (also <code>cli</code>, <code>exec</code>)</td><td><code>CommandModel</code></td><td>Runs <code>spec.command</code>; JSON prompt on stdin; stdout is the reply</td></tr><tr><td><code>script</code> (also <code>python</code>)</td><td><code>ScriptModel</code></td><td>Calls <code>spec.extra["fn"]</code> in-process; returns <code>str</code> or <code>ModelResponse</code></td></tr></tbody></table></div>
-<h3 id="openai-compatible-details">OpenAI-compatible details</h3>
-<ul><li>Endpoint: <code>base_url</code> (or <code>OPENAI_BASE_URL</code> env, or <code>https://api.openai.com/v1</code>) + <code>/chat/completions</code>; a base already ending in <code>/chat/completions</code> is used as-is.</li><li>Body: <code>{"model", "messages", "stream": false}</code>; <code>temperature</code> if set; extra <code>spec.extra</code> keys other than <code>replies</code>/<code>reply</code> are merged with <code>setdefault</code> (so raw provider options pass through).</li><li>Vision: a <code>ChatMessage</code> with <code>image</code> and role <code>user</code> becomes content parts <code>[{"type":"text","text":...},{"type":"image_url","image_url":{"url": "data:image/png;base64,&lt;image&gt;"}}]</code>.</li><li>Errors: HTTP failures raise <code>ModelError("model HTTP &lt;code&gt;: &lt;body[:500]&gt;")</code>; connection errors <code>ModelError("model connection failed: ...")</code>; unexpected JSON <code>ModelError("unexpected model response: ...")</code>.</li><li>Timeout: <code>kwargs["timeout"]</code> or <code>spec.extra["timeout"]</code> or 120 s.</li></ul>
-<h3 id="command-model-details">Command model details</h3>
-<ul><li><code>spec.command</code> is argv (<code>["my-cli", "--flag"]</code>).</li><li>Stdin payload (JSON): <code>{"model", "messages": [{"role","content", optional "name"}], "prompt": "role: content\n\n...", "reasoning": spec.reasoning}</code>.</li><li>Env: <code>SCUBADIVE_MODEL_API_KEY</code> is set from the resolved API key if present.</li><li>Non-zero exit raises <code>ModelError("command model exited &lt;code&gt;: &lt;stderr[:500]&gt;")</code>; empty command <code>ModelError("command model has no command")</code>.</li></ul>
-<h2 id="configuration-modelspec">Configuration (<code>ModelSpec</code>)</h2>
-<p>Fields: <code>id, provider, model, label, caption, base_url, api_key, api_key_env, command, reasoning, temperature, extra</code>.</p>
-<ul><li><code>id</code> is the option name used in <code>--model</code>, <code>default_model</code>, and the HTTP <code>/v1/models</code> response.</li><li><code>api_key</code> wins; otherwise <code>os.environ[api_key_env]</code>.</li><li><code>Config.default_model</code> defaults to <code>"echo"</code>. With no models configured, <code>Config.model()</code> returns the built-in echo spec.</li><li><code>ModelRegistry(specs)</code> provides <code>register, specs, spec(id), get(id), complete(id, messages)</code>; unknown provider -&gt; <code>ModelError("unknown model provider ...")</code>.</li></ul>
-<p>Example TOML (also in <code>examples/config.toml</code>):</p>
-<pre><code class="language-toml">default_model = &quot;local&quot;
-
-[[models]]
-id = &quot;local&quot;
-provider = &quot;openai-compatible&quot;
-model = &quot;qwen2.5-vl:7b&quot;
-base_url = &quot;http://localhost:11434/v1&quot;
-api_key_env = &quot;OLLAMA_API_KEY&quot;
-temperature = 0.2
-
-[[models]]
-id = &quot;echo&quot;
-provider = &quot;echo&quot;
-[models.extra]
-reply = &quot;move 10,10\nclick&quot;</code></pre>
+<h3 id="openai-compatible-endpoint">OpenAI-compatible endpoint</h3>
+<p>The URL is <code>base_url</code>, then <code>OPENAI_BASE_URL</code>, then the public OpenAI API base if neither is set. Scubadive appends <code>/chat/completions</code> unless the URL already ends in it. Set an explicit base for a local-only integration. The current image uses a <code>data:image/png;base64,</code> URL. The model must accept image parts. A request containing an image does not prove the model used it.</p>
+<h3 id="command-provider">Command provider</h3>
+<p>Use only a program you trust. It runs with the caller's permissions and inherits the process environment. Rehearsal does not sandbox the provider. It receives JSON on stdin: <code>model</code>, <code>messages</code>, <code>prompt</code> and <code>reasoning</code>. Each message has <code>role</code> and <code>content</code>; optional <code>name</code> and <code>image</code> carry a name and base64 PNG. The <code>prompt</code> string contains text only. Write one desktop command per line to stdout. A nonzero exit is a provider error.</p>
+<h3 id="python-model">Python model</h3>
+<p>Supply a Python object with <code>complete(messages)</code> returning a string, or use a <code>script</code> model with a Python callable. A TOML file cannot embed a callable. See the <a href="recipes.html">session example</a> and <a href="reference-config.html">configuration reference</a>.</p>
 <h2 id="adding-a-provider">Adding a provider</h2>
 <ol><li>Subclass <code>ChatModel</code> and implement <code>complete(messages, **kwargs) -&gt; str</code>.</li><li>Register its name in <code>ModelRegistry.get</code> (map to your class).</li><li>Add a test in <code>scubadive/tests/test_models.py</code> (local <code>HTTPServer</code> fixture pattern avoids network).</li><li>Re-run <code>python3 tools/build_wiki.py</code> if you changed <code>ModelSpec</code>/<code>Config</code>.</li></ol>
   </article>
@@ -82,7 +76,7 @@ reply = &quot;move 10,10\nclick&quot;</code></pre>
 
 <footer class="site-footer">
   <div class="container">
-    <p>Scubadive, a clean-room desktop computer-use agent. MIT licensed. Built from this repository by <code>tools/build_site.py</code>.</p>
+    <p>Scubadive is a clean-room Python desktop agent. MIT licensed.</p>
     <nav aria-label="Footer">
       <a href="https://github.com/scubamount/scubadive" target="_blank" rel="noopener">Repository</a>
       <a href="../docs/protocol.html">Protocol</a>

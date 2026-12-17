@@ -1,10 +1,4 @@
-"""WSL backend: drives Windows through PowerShell / User32 interop.
-
-Display size comes from the Windows virtual screen metric, screenshots use
-System.Drawing, and input uses SendInput-like User32 SetCursorPos +
-mouse_event/keybd_event invoked via powershell.exe. Falls back to recorded
-actions when powershell.exe is unavailable (e.g. tests on mac/Linux).
-"""
+"""Windows desktop bridge used by both native Python and WSL."""
 
 from __future__ import annotations
 
@@ -15,7 +9,7 @@ import subprocess
 import time
 from typing import Any
 
-from .base import DisplayInfo, PlatformCapabilities, PointerState, Screenshot
+from .base import DisplayInfo, PlatformCapabilities, PointerState, Screenshot, capture_rect, checked_png
 from ..geometry import Picture
 
 # Windows virtual key codes for common keys/modifiers.
@@ -30,6 +24,8 @@ VK_CODES = {
     "backspace": 0x08, "delete": 0x2E, "up": 0x26, "down": 0x28, "left": 0x25,
     "right": 0x27, "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22,
     "shift": 0x10, "ctrl": 0x11, "control": 0x11, "option": 0x12, "alt": 0x12,
+    "right_shift": 0xA1, "right_ctrl": 0xA3, "right_option": 0xA5, "right_command": 0x5C,
+    "right_cmd": 0x5C, "insert": 0x2D, "capslock": 0x14,
     "command": 0x5B, "cmd": 0x5B, "win": 0x5B,
     "minus": 0xBD, "equal": 0xBB, "comma": 0xBC, "period": 0xBE, "slash": 0xBF,
     "semicolon": 0xBA, "apostrophe": 0xDE, "grave": 0xC0, "left_bracket": 0xDB,
@@ -38,12 +34,91 @@ VK_CODES = {
     "f7": 0x76, "f8": 0x77, "f9": 0x78, "f10": 0x79, "f11": 0x7A, "f12": 0x7B,
 }
 MOUSE_EVENT = {"left": (0x0002, 0x0004), "right": (0x0008, 0x0010), "middle": (0x0020, 0x0040)}
-# Characters whose Windows virtual key code differs from ord(upper(ch)).
-CHAR_VK = {
-    ",": 0xBC, ".": 0xBE, "/": 0xBF, ";": 0xBA, "'": 0xDE, "`": 0xC0,
-    "[": 0xDB, "]": 0xDD, "\\": 0xDC, "-": 0xBD, "=": 0xBB, " ": 0x20,
-    "\n": 0x0D, "\t": 0x09,
+
+# INPUT contains a pointer-aligned union. Hardcoded offsets break on 32-bit hosts.
+_INPUT = """
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public static class DesktopInput {
+    [StructLayout(LayoutKind.Sequential)]
+    struct Keyboard {
+        public ushort key, scan;
+        public uint flags, time;
+        public UIntPtr extra;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct Pointer {
+        public int x, y, data;
+        public uint flags, time;
+        public UIntPtr extra;
+    }
+    [StructLayout(LayoutKind.Explicit)]
+    struct Payload {
+        [FieldOffset(0)] public Keyboard keyboard;
+        [FieldOffset(0)] public Pointer mouse;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct Input {
+        public uint type;
+        public Payload payload;
+    }
+    [DllImport("user32.dll", SetLastError=true)]
+    static extern uint SendInput(uint count, Input[] events, int size);
+    static readonly List<Input> pending = new List<Input>();
+    const uint KEYEVENTF_UNICODE = 4, KEYEVENTF_KEYUP = 2;
+    public static void Mouse(uint flags, int data) {
+        Input e = new Input();
+        e.payload.mouse.flags = flags;
+        e.payload.mouse.data = data;
+        pending.Add(e);
+    }
+    public static void Key(ushort key, ushort scan, uint flags) {
+        Input e = new Input();
+        e.type = 1;
+        e.payload.keyboard.key = key;
+        e.payload.keyboard.scan = scan;
+        e.payload.keyboard.flags = flags;
+        pending.Add(e);
+    }
+    public static void Text(string text) {
+        foreach (char unit in text) {
+            Key(0, unit, KEYEVENTF_UNICODE);
+            Key(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
+        }
+    }
+    public static void Send() {
+        Input[] events = pending.ToArray();
+        if (SendInput((uint)events.Length, events, Marshal.SizeOf(typeof(Input))) != events.Length)
+            throw new InvalidOperationException("SendInput rejected one or more events");
+    }
 }
+'@
+"""
+
+_SCREEN = """
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class DesktopScreen {
+    [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+}
+'@
+if ([DesktopScreen]::SetThreadDpiAwarenessContext([IntPtr](-4)) -eq [IntPtr]::Zero) {
+    throw 'Cannot select per-monitor DPI awareness'
+}
+Add-Type -AssemblyName System.Windows.Forms
+$b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+"""
+
+_READ_TEXT = """
+$bytes = [Convert]::FromBase64String([Console]::In.ReadToEnd())
+$text = [Text.Encoding]::Unicode.GetString($bytes)
+"""
 
 
 def _powershell() -> str | None:
@@ -57,180 +132,163 @@ class WSLPlatform:
 
     def __init__(self, *, dry_run: bool = False, **_: Any):
         self.dry_run = dry_run
-        self._ps = _powershell()
-        self._x = 0.0
-        self._y = 0.0
+        self._ps = None if dry_run else _powershell()
+        self._x = self._y = 0.0
         self._events: list[tuple] = []
         self.capabilities = PlatformCapabilities(
-            name="wsl",
-            symbolic_hotkeys=False,
-            confirm=True,
-            local_mac=False,
-            ink=True,
-            drawings=True,
-            screenshots=self._ps is not None,
-            key_names=tuple(VK_CODES),
-            can_key_text=True,
+            name=self.name, symbolic_hotkeys=False, confirm=False, local_mac=False,
+            screenshots=bool(self._ps),
+            key_names=tuple(VK_CODES) if dry_run or self._ps else (),
+            can_key_text=dry_run or bool(self._ps),
         )
 
-    def _run_ps(self, script: str, timeout: float = 15) -> tuple[int, bytes]:
-        if self.dry_run or not self._ps:
-            return (0, b"")
+    def _run_ps(self, script: str, *, text: str | None = None, timeout: float = 15) -> bytes:
+        if self.dry_run:
+            return b""
+        if not self._ps:
+            raise OSError("Windows PowerShell is unavailable")
+        body = "$ErrorActionPreference = 'Stop'\n" + script
+        encoded = base64.b64encode(body.encode("utf-16-le")).decode("ascii")
+        data = base64.b64encode(text.encode("utf-16-le")) if text is not None else None
         try:
             proc = subprocess.run(
-                [self._ps, "-NoProfile", "-NonInteractive", "-Command", script],
-                capture_output=True, timeout=timeout, check=False,
+                [self._ps, "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+                input=data, capture_output=True, timeout=timeout, check=False,
             )
-            return proc.returncode, proc.stdout
-        except (OSError, subprocess.SubprocessError):
-            return (1, b"")
+        except subprocess.SubprocessError:
+            raise OSError("PowerShell failed or timed out") from None
+        if proc.returncode:
+            raise OSError(f"PowerShell exited with status {proc.returncode}")
+        return proc.stdout.strip()
 
     def displays(self) -> list[DisplayInfo]:
-        code, out = self._run_ps(
-            "Add-Type -AssemblyName System.Windows.Forms; "
-            "$b=[System.Windows.Forms.SystemInformation]::VirtualScreen; "
-            "Write-Output \"$($b.Width) $($b.Height)\""
-        )
-        if code == 0 and out.strip():
-            try:
-                w, h = (float(x) for x in out.decode().strip().split()[:2])
-                if w > 0 and h > 0:
-                    return [DisplayInfo(id="main", x=0, y=0, width=w, height=h, primary=True)]
-            except ValueError:
-                pass
-        return [DisplayInfo(id="main", x=0, y=0, width=1920, height=1080, primary=True)]
+        if self.dry_run:
+            return [DisplayInfo("main", 0, 0, 1920, 1080, True)]
+        out = self._run_ps(_SCREEN + 'Write-Output "$($b.X) $($b.Y) $($b.Width) $($b.Height)"')
+        x, y, w, h = map(int, out.split())
+        if w <= 0 or h <= 0:
+            raise ValueError("Invalid Windows virtual screen geometry")
+        return [DisplayInfo("main", x, y, w, h, True)]
+
+    def _display(self, display_id: str = "") -> DisplayInfo:
+        if display_id not in ("", "main", "0"):
+            raise ValueError("Only the Windows virtual screen is available")
+        return self.displays()[0]
 
     def picture(self, display_id: str = "") -> Picture:
-        return self.displays()[0].picture()
+        return self._display(display_id).picture()
 
     def screenshot(self, display_id: str = "") -> Screenshot:
-        pic = self.picture(display_id)
-        png = b""
-        if not self.dry_run and self._ps:
-            script = (
-                "Add-Type -AssemblyName System.Windows.Forms;"
-                "Add-Type -AssemblyName System.Drawing;"
-                "$b=[System.Windows.Forms.SystemInformation]::VirtualScreen;"
-                "$bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height;"
-                "$g=[System.Drawing.Graphics]::FromImage($bmp);"
-                "$g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size);"
-                "$ms=New-Object System.IO.MemoryStream;"
-                "$bmp.Save($ms,[System.Drawing.Imaging.ImageFormat]::Png);"
-                "[Console]::Out.Write([Convert]::ToBase64String($ms.ToArray()))"
-            )
-            code, out = self._run_ps(script, timeout=20)
-            if code == 0 and out.strip():
-                try:
-                    png = base64.b64decode(out.strip())
-                except Exception:
-                    png = b""
-        return Screenshot(picture=pic, png=png, display_id=display_id or "main", source="powershell")
+        display = self._display(display_id)
+        return self._capture(display, (0, 0, display.width, display.height))
+
+    def screenshot_region(self, region) -> Screenshot:
+        return self._capture(self._display(), region)
+
+    def _capture(self, display: DisplayInfo, region) -> Screenshot:
+        if self.dry_run:
+            raise OSError("No screenshot available in dry run")
+        x, y, w, h = capture_rect(display, region)
+        script = _SCREEN + f"""
+Add-Type -AssemblyName System.Drawing
+if ($b.X -ne {display.x} -or $b.Y -ne {display.y} -or
+    $b.Width -ne {display.width} -or $b.Height -ne {display.height}) {{ throw 'Display changed' }}
+$bmp = [System.Drawing.Bitmap]::new({w}, {h})
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$ms = [System.IO.MemoryStream]::new()
+try {{
+    $g.CopyFromScreen({x}, {y}, 0, 0, $bmp.Size)
+    $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+    [Console]::Out.Write([Convert]::ToBase64String($ms.ToArray()))
+}} finally {{
+    $ms.Dispose(); $g.Dispose(); $bmp.Dispose()
+}}
+"""
+        png = base64.b64decode(self._run_ps(script, timeout=20), validate=True)
+        return Screenshot(Picture(w, h), checked_png(png, w, h), display.id, "powershell")
 
     def pointer(self) -> PointerState:
-        code, out = self._run_ps(
-            "Add-Type -Namespace W -Name U -MemberDefinition '"
-            "[StructLayout(LayoutKind.Sequential)] public struct P { public int X, Y; } "
-            "[DllImport(\"user32.dll\")] public static extern bool GetCursorPos(out P p);';"
-            "$p=New-Object W.U+P; [void][W.U]::GetCursorPos([ref]$p);"
-            "Write-Output \"$($p.X) $($p.Y)\""
-        )
-        if code == 0 and out.strip():
-            try:
-                x, y = (float(v) for v in out.decode().strip().split()[:2])
-                self._x, self._y = x, y
-            except ValueError:
-                pass
-        return PointerState(self._x, self._y, "main")
+        if self.dry_run:
+            return PointerState(self._x, self._y, "main")
+        out = self._run_ps(_SCREEN + """
+$p = New-Object DesktopScreen+Point
+if (-not [DesktopScreen]::GetCursorPos([ref]$p)) { throw 'GetCursorPos failed' }
+Write-Output "$($p.X) $($p.Y) $($b.X) $($b.Y)"
+""")
+        x, y, left, top = map(int, out.split())
+        return PointerState(x - left, y - top, "main")
 
     def move_to(self, x: float, y: float, duration_ms: float = 0.0) -> None:
-        self._events.append(("move", x, y, duration_ms))
+        self._run_ps(_SCREEN + f"""
+$x = $b.X + {int(x)}
+$y = $b.Y + {int(y)}
+if (-not [DesktopScreen]::SetCursorPos($x, $y)) {{ throw 'SetCursorPos failed' }}
+$p = New-Object DesktopScreen+Point
+if (-not [DesktopScreen]::GetCursorPos([ref]$p) -or $p.X -ne $x -or $p.Y -ne $y) {{
+    throw 'Cursor was constrained'
+}}
+""")
         self._x, self._y = x, y
-        self._run_ps(
-            "Add-Type -Namespace W -Name U -MemberDefinition '"
-            "[DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int x, int y);';"
-            f"[void][W.U]::SetCursorPos({int(x)}, {int(y)})"
-        )
+        self._events.append(("move", x, y, duration_ms))
 
-    def _mouse(self, down: bool, up: bool) -> None:
-        self._run_ps(
-            "Add-Type -Namespace W -Name U -MemberDefinition '"
-            "[DllImport(\"user32.dll\")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.UIntPtr e);';"
-            f"[W.U]::mouse_event({down},0,0,0,[UIntPtr]::Zero);"
-            f"[W.U]::mouse_event({up},0,0,0,[UIntPtr]::Zero)"
-        )
+    def _input(self, events: str, text: str | None = None) -> None:
+        self._run_ps(_INPUT + events + "\n[DesktopInput]::Send()", text=text)
 
     def click(self, button: str = "left", count: int = 1) -> None:
-        self._events.append(("click", button, count))
         down, up = MOUSE_EVENT[button]
-        for _ in range(count):
-            self._mouse(down, up)
+        self._input(f"for ($i=0; $i -lt {int(count)}; $i++) {{\n"
+                    f"[DesktopInput]::Mouse({down}, 0); [DesktopInput]::Mouse({up}, 0) }}")
+        self._events.append(("click", button, count))
 
     def mouse_down(self, button: str = "left") -> None:
+        self._input(f"[DesktopInput]::Mouse({MOUSE_EVENT[button][0]}, 0)")
         self._events.append(("mouse_down", button))
-        self._run_ps(
-            "Add-Type -Namespace W -Name U -MemberDefinition '"
-            "[DllImport(\"user32.dll\")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.UIntPtr e);';"
-            f"[W.U]::mouse_event({MOUSE_EVENT[button][0]},0,0,0,[UIntPtr]::Zero)"
-        )
 
     def mouse_up(self, button: str = "left") -> None:
+        self._input(f"[DesktopInput]::Mouse({MOUSE_EVENT[button][1]}, 0)")
         self._events.append(("mouse_up", button))
-        self._run_ps(
-            "Add-Type -Namespace W -Name U -MemberDefinition '"
-            "[DllImport(\"user32.dll\")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.UIntPtr e);';"
-            f"[W.U]::mouse_event({MOUSE_EVENT[button][1]},0,0,0,[UIntPtr]::Zero)"
-        )
 
     def scroll(self, dy: int, dx: int = 0) -> None:
+        events = []
+        if dy:
+            events.append(f"[DesktopInput]::Mouse(0x0800, {int(dy)})")
+        if dx:
+            events.append(f"[DesktopInput]::Mouse(0x1000, {int(dx)})")
+        if events:
+            self._input("\n".join(events))
         self._events.append(("scroll", dy, dx))
-        self._run_ps(
-            "Add-Type -Namespace W -Name U -MemberDefinition '"
-            "[DllImport(\"user32.dll\")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.UIntPtr e);';"
-            f"[W.U]::mouse_event(0x0800,0,0,{int(dy) & 0xFFFFFFFF},[UIntPtr]::Zero)"
-        )
 
-    def _vk(self, key: str) -> int:
-        low = key.lower()
-        if low in VK_CODES:
-            return VK_CODES[low]
-        if len(key) == 1:
-            if key in CHAR_VK:
-                return CHAR_VK[key]
-            return ord(key.upper())
-        raise ValueError(f"key {key!r} is unavailable in the current keyboard layout. Use text for literal text.")
-
-    def _key_event(self, vk: int, up: bool) -> None:
-        self._run_ps(
-            "Add-Type -Namespace W -Name U -MemberDefinition '"
-            "[DllImport(\"user32.dll\")] public static extern void keybd_event(byte b, byte s, uint f, System.UIntPtr e);';"
-            f"[W.U]::keybd_event({vk},0,{2 if up else 0},[UIntPtr]::Zero)"
-        )
+    def _keys(self, keys: list[str], up: bool) -> None:
+        events = []
+        for key in keys:
+            vk = VK_CODES.get(key.lower())
+            if vk is None:
+                raise ValueError(f"Unsupported key {key!r}. Use text for literal text.")
+            extended = vk in range(0x21, 0x29) or vk in (0x2D, 0x2E, 0x5B, 0x5C, 0xA3, 0xA5)
+            flags = (2 if up else 0) | int(extended)
+            events.append(f"[DesktopInput]::Key({vk}, 0, {flags})")
+        self._input("\n".join(events))
 
     def key_down(self, key: str, modifiers: list[str] | None = None) -> None:
+        self._keys([*(modifiers or []), key], False)
         self._events.append(("key_down", key, tuple(modifiers or [])))
-        for m in modifiers or []:
-            self._key_event(self._vk(m), False)
-        self._key_event(self._vk(key), False)
 
     def key_up(self, key: str, modifiers: list[str] | None = None) -> None:
+        self._keys([key, *reversed(modifiers or [])], True)
         self._events.append(("key_up", key, tuple(modifiers or [])))
-        self._key_event(self._vk(key), True)
-        for m in reversed(modifiers or []):
-            self._key_event(self._vk(m), True)
 
     def type_text(self, text: str) -> None:
+        self._input(_READ_TEXT + "[DesktopInput]::Text($text)", text=text)
         self._events.append(("type_text", text))
-        for ch in text:
-            self._key_event(self._vk(ch), False)
-            self._key_event(self._vk(ch), True)
 
     def symbolic_hotkey(self, name: str) -> None:
+        if not self.dry_run:
+            raise OSError("Symbolic hotkeys are unsupported on Windows")
         self._events.append(("symbolic_hotkey", name))
 
     def set_clipboard(self, text: str) -> None:
+        self._run_ps(_READ_TEXT + "Set-Clipboard -Value $text", text=text)
         self._events.append(("clipboard", text))
-        escaped = text.replace("'", "''")
-        self._run_ps(f"Set-Clipboard -Value '{escaped}'")
 
     def sleep_ms(self, ms: float) -> None:
         self._events.append(("sleep", ms))

@@ -1,8 +1,10 @@
 # Design direction: field manual for a screen agent
 
 Direction for the project site under `site/`, built by `tools/build_site.py`.
-The site is an editorial field manual with a live capture viewport, because
-Scubadive works on screens in picture points and speaks in plain command lines.
+The headline is “Give your AI a desktop.” The illustration answers why:
+export a report, find a tool without clicking, or test that Cancel works.
+The site replays Python memory events against an illustrated editor. Its
+Documents folder is part of the example. No model runs in the browser.
 
 ## Reading
 
@@ -23,16 +25,16 @@ language, dial ENERGY 3 / RHYTHM 3 / MOTION 2.
 
 - **Paper and ink (light):** `#F3EDE2` page, `#17130E` text, `#FAF6EE` raised
   paper. Chosen for a printed field-manual feel rather than a white SaaS page.
-- **Night capture (dark):** `#14110C` page, `#F3EDE2` text. Both modes ship and
-  are verified.
+- **Night capture (dark):** `#10171A` page, `#F3EDE2` text. Slate menus, a dark
+  editor and a moonlit ocean keep the illustration in the same palette.
 - **Vermilion accent:** `#B92E0C` on paper, `#FF6B45` on night. It appears only
   on the title's cursor mark, the active bench state, link hover/focus, the
-  target circle in the demo picture, and the primary control. Chosen as the
+  annotations in the editor, and the primary control. Chosen as the
   classic capture/cursor annotation color.
-- **Inverted ledger:** the evidence section swaps paper and ink to reset rhythm
-  without a second accent.
-- **Viewport colors:** fixed warm dark desktop, paper sheet, and ink marks so
-  the demo picture reads as a captured screen in both themes.
+- **Inverted ledger:** the evidence section uses dark ink in paper mode and
+  a lighter slate in night mode, without a full white flash.
+- **Viewport:** a dark desktop with a cream report, a coral reef illustration,
+  menus and a Documents folder. The same report stays visible across tasks.
 
 ## Typography
 
@@ -48,16 +50,18 @@ language, dial ENERGY 3 / RHYTHM 3 / MOTION 2.
 
 ## Composition and motif
 
-- **Identity motif:** the coordinate reticle. Registration crosses sit at the
-  corners of the demo viewport, and a crosshair cursor marks the pointer
-  position inside it. This repeats the fact that the whole product operates in
-  picture coordinates.
-- **Hero:** asymmetric 52/48 split. Oversized 2-line title left, command bench
-  right. Title, one sentence, and two actions are visible at 1280 x 800.
+- **Identity motif:** the coordinate reticle. The homepage and share card use
+  the same editable illustration of a reef survey and its File menu.
+- **Hero:** title and actions on the left, replay on the right. The primary
+  action links to the scroll walkthrough. Get started leads to a copyable
+  memory example.
+- **Walkthrough:** keep the simulated editor in view while four beats follow
+  File, PDF, Save and Documents. The chart contours move behind the editor,
+  not behind the text. The same four frames drive the HyperFrames export.
 - **Language:** wide heading and narrow limits ledger above a tabbed command
   reference with a vertical manual index.
-- **Inside:** full-width loop diagram above a three-column module index table
-  (module, role, lines).
+- **Inside:** follow a request from model to application. The four labels stack
+  on phones so readers never have to zoom a diagram.
 - **Evidence:** inverted block with the shipped-app identity ledger on the
   left and measured repository figures on the right.
 - **Run:** left rail of numerals, right column of code slabs with working copy
@@ -68,14 +72,16 @@ language, dial ENERGY 3 / RHYTHM 3 / MOTION 2.
 
 ## Dials and motion reasons
 
-- **ENERGY 3:** oversized title, inverted ledger, and live viewport carry the
+- **ENERGY 3:** oversized title, inverted ledger, and replay carry the
   page. Accent stays rare.
 - **RHYTHM 3:** every section uses a different composition (split hero,
   reference strip, diagram + table, inverted ledger, numbered path, index).
-- **MOTION 2:** motion is limited to three jobs: a one-time 450 ms hero entrance
-  that orders attention; the cursor and annotations in the bench moving when a
-  command runs so pointer travel is visible; short tab and copy feedback.
-  `prefers-reduced-motion` removes all of it and stops the bench autoplay.
+- **MOTION 2:** the three scenarios loop on load. Keep each action in view
+  for 2.4 seconds and each outcome for 3.2 seconds. The format menu appears
+  for 720 ms. Pause when visitors step, select a tab or reset. Never move
+  keyboard focus during playback. Suspend the clock offscreen or when hidden.
+  Reduced motion disables automatic playback, parallax, transitions and smooth
+  scrolling. Scrolling still selects each frame. Play is always available.
 
 ## Rule reasons
 
@@ -87,12 +93,9 @@ language, dial ENERGY 3 / RHYTHM 3 / MOTION 2.
 - **Spacing:** a 4 px base scale with section gaps that vary by density.
 - **Cards:** only the command bench and code slabs are bordered surfaces;
   sections otherwise sit on open paper with rules and whitespace.
-- **Icons:** none except the favicon reticle and the bench cursor. Labels do
-  the work.
+- **Icons:** the reticle identifies Scubadive. Tool and folder icons locate
+  the controls referenced in the instructions.
 - **Radius:** 2 px on buttons, inputs, and code slabs; 12 px on the viewport
   frame only. No pills.
 - **Shadow:** none; borders and inverted blocks carry hierarchy.
-- **Glass:** one use only, the translucent platter overlay inside the command
-  demos, where it is part of the product's drawing model.
-- **No background grid:** rulers exist only on the viewport edges, where they
-  mark real picture coordinates.
+- **No background grid:** the reticle and pointer belong to the replay.

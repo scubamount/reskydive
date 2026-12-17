@@ -8,10 +8,12 @@ Rules:
 
 - `Start each command on its own line. release takes no arguments and clears all holds.`
 - Blank lines, lines starting with `# `, and ``` fence lines are ignored.
-- Replies over **8192 bytes** are rejected (`input exceeds 8192-byte limit`).
-- An error stops the rest of the reply; all holds are released and the
-  remaining commands get the message:
-  `The rest of the affected reply was skipped. All held keys, modifiers, and mouse buttons were released.`
+- `exec` and `run` default to **8192 bytes** per reply. The smaller of
+  `max_command_bytes` and `max_reply_bytes` sets the limit. `parse_commands`
+  has no byte limit unless the caller supplies one.
+- A syntax error rejects the entire batch. Runtime failure or `stop` skips the
+  remaining commands and triggers release of held inputs. A failed release
+  stops the executor and leaves the input tracked.
 - Coordinates are picture points; picture = current screen size in points.
 - Relative coordinates use explicit signs (`+`/`-`) on either coordinate.
 - COLORS: names (`black white red green blue yellow orange purple pink gray
@@ -28,9 +30,9 @@ Rules:
 | `move +DX,-DY [SPEED]` | Relative end position must stay on the display (`Mouse move must end within a display.`) |
 | `click [left\|right\|middle] [single\|double\|triple] [X,Y]` | `X,Y` moves first |
 | `down [left\|right\|middle]` | Hold a mouse button |
-| `up [left\|right\|middle] [X,Y]` | Release; optional final point (moves first) |
+| `up [left\|right\|middle] [X,Y]` | Check that the button is held, move to the optional final point, then release |
 | `drag X1,Y1 X2,Y2 ... [left\|right\|middle] [SPEED]` | Down at start, move through points, up |
-| `scroll DY[,DX]` | Integer pixels (`Use scrollDY or scrollDY,DX with integer pixels.`) |
+| `scroll DY[,DX]` | Integer pixels. Zero on both axes is a local no-op. |
 
 Timing: explicit SPEED → `distance/speed*1000` ms; speed > 3000 or preset
 `fast` → immediate; presets otherwise logarithmic calibrated at 600 points
@@ -47,14 +49,17 @@ Errors: `Mouse button is already held.`, `Mouse button is not held.`,
 
 | Command | Notes |
 | --- | --- |
-| `press KEY [MILLISECONDS]` | `KEY` may be a `+` combo (`command+c`) |
+| `press KEY [MILLISECONDS]` | `KEY` may be a `+` combo (`command+c`). A duration delays key-up. Live model review accepts untimed presses only. |
 | `hold KEY` / `hold left\|right\|middle` | Hold key, modifier, or mouse button (stays command name `hold`, `action="mouse"` for buttons) |
 | `release` | No args; clears all holds |
 | `text TEXT` | Literal text; needs released holds; >8192 bytes -> `Oversized text command.` |
 | `hotkey KEY\|SYMBOLIC` | Combo press or symbolic hotkey |
 | `symbolic SYMBOLIC` | Symbolic hotkey |
 
-Symbolic hotkeys: `spotlight, spotlight_window, next_input_source,
+`press` and `hold` check all keys in a chord before sending any key. A repeated
+key or an unsupported key rejects the chord, including its modifiers.
+
+Symbolic hotkeys are simulated only: `spotlight, spotlight_window, next_input_source,
 previous_input_source, toggle_voice_over, focus_status_items,
 toggle_dock_autohide, character_viewer, application_windows,
 screenshot_region_to_clipboard, screenshot_region, screenshot_to_clipboard,
@@ -67,7 +72,7 @@ mission_control, show_desktop, look_up_word, space_left, space_right, help`.
 Hold errors: `"<key> is already held. Use release before tapping it."`,
 `Use release before text when any keys or modifiers are held.`,
 `Use release before a symbolic hotkey when keys or mouse buttons are held.`,
-`Symbolic hotkeys are disabled. Enable them in Scubadive Settings for the local Mac.`
+`Symbolic hotkeys are disabled on this platform.`
 
 ## Timing / confirmation
 
@@ -89,7 +94,10 @@ point and clicks (`"completed"`).
 
 `screenshot`, `screenshotToClipboard`, `screenshotRegion X1,Y1,X2,Y2`,
 `screenshotRegionToClipboard X1,Y1,X2,Y2`. Result detail includes
-`index`, `bytes`, `display_id`, optional `region` / `to_clipboard`.
+`index`, `bytes`, `display_id`, `simulated`, optional `region` / `to_clipboard`.
+Memory capture has no pixels. Native capture needs explicit permission.
+Full-display commands reject arguments. Regions require integer corners,
+positive area and a rectangle inside the display.
 
 ## Glass drawings
 
@@ -131,8 +139,8 @@ cutting.`, `Copy or cut ink on this display before pasting.` Strokes errors:
 
 | Command | Effect |
 | --- | --- |
-| `task activate\|dismiss\|finish TASK_ID [reason]` | Returns detail `{action, task_id, reason}` |
-| `hangup` / `stop` | Sets executor `stopped`; ends session loop |
+| `task activate\|dismiss\|finish TASK_ID [reason]` | Updates an existing task in the session store or fails |
+| `hangup` / `stop` | Releases holds, skips later commands and ends the session loop |
 | `inspect` | Returns pointer, held keys/modifiers/buttons, drawing count |
 
 ## Parse vs validate
@@ -140,7 +148,7 @@ cutting.`, `Copy or cut ink on this display before pasting.` Strokes errors:
 - `parse_command(line)` -> `Command`; raises `CommandError` (e.g.
   `Expected a Scubadive app command.`, `Use move X,Y [SPEED].`).
 - `validate_command(cmd, picture)` -> checks bounds; `None` picture skips.
-- `parse_commands(text, picture=None, max_bytes=None)` strict; raises.
+- `parse_commands(text, picture=None, max_bytes=None)` strict; raises. Set a limit explicitly.
 - `parse_reply(text, picture=None, max_bytes=8192)` lenient; returns
   `(commands, first_error)` and stops at the first bad line.
 - `cli.cmd_parse --strict` uses the strict path; `--width/--height` enable

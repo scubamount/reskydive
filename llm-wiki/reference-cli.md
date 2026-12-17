@@ -2,7 +2,7 @@
 
 Generated from `scubadive.cli.build_parser()`.
 
-`scubadive`: Clean-room Scubadive: computer-use agent with user-supplied models
+`scubadive`: Rehearse desktop commands and review model actions
 
 ## Global options
 
@@ -24,10 +24,17 @@ Generated from `scubadive.cli.build_parser()`.
 - `--height` <height>, type `float`
 - `--strict` <strict> (default `False`)
 
+## `scubadive replay`
+
+- positional `file`
+
 ## `scubadive exec`
 
 - positional `text`
 - `--platform` <platform>
+- `--record` FILE: create a sanitized JSONL action record
+- `--live` <live> (default `False`): send these literal commands to the desktop
+- `--vision` <vision> (default `False`): allow explicit screenshot commands
 
 ## `scubadive run`
 
@@ -37,6 +44,9 @@ Generated from `scubadive.cli.build_parser()`.
 - `--steps` <steps>, type `int` (default `1`)
 - `--persist` <persist> (default `False`)
 - `--verbose` <verbose> (default `False`)
+- `--record` FILE: create a sanitized JSONL action record
+- `--live` <live> (default `False`): review each proposed action before desktop input
+- `--vision` <vision> (default `False`): send a full display image to the model before every step
 
 ## `scubadive prompt`
 

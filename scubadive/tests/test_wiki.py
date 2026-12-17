@@ -47,3 +47,10 @@ def test_wiki_manifest_and_links():
         if p["path"] == "index.md":
             continue
         assert f"[`{p['path']}`]({p['path']})" in index
+
+
+def test_symbol_rows_have_no_dangling_space_for_undocumented_classes():
+    from tools.build_wiki import build_reference_symbols
+
+    rows = [line for line in build_reference_symbols().splitlines() if line.startswith("- Line ")]
+    assert rows and all(line == line.rstrip() for line in rows)

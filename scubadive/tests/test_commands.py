@@ -198,10 +198,21 @@ def test_parse_reply_stops_at_error():
 
 
 def test_parse_commands_max_bytes():
-    with pytest.raises(CommandError, match="8192-byte limit"):
+    with pytest.raises(CommandError, match="^input exceeds 3-byte limit$"):
         parse_commands("move 1,1", max_bytes=3)
+    assert parse_reply("move 1,1", max_bytes=3) == ([], "input exceeds 3-byte limit")
+    with pytest.raises(CommandError, match="8192-byte limit"):
+        parse_commands("move 1,1\n" * 1000, max_bytes=8192)
     cmds, err = parse_reply("move 1,1\n" * 1000)
     assert cmds == [] and err == "input exceeds 8192-byte limit"
+
+
+@pytest.mark.parametrize("line", ["click a,b", "task finish", "move 1,1 fast extra", "hold shift junk", "stop click", "down left junk"])
+def test_invalid_command_uses_normal_reply_error_path(line):
+    with pytest.raises(CommandError):
+        parse_commands(line)
+    prefix, error = parse_reply("inspect\n" + line)
+    assert error and [c.name for c in prefix] == ["inspect"]
 
 
 def test_geometry_helpers():

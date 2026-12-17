@@ -1,11 +1,26 @@
-# Models (user supplied)
+# Models
 
-`scubadive/models.py` + `scubadive/config.py`. The package never talks to an
-OpenAI-hosted service unless you configure one. All models implement
-`ChatModel.complete(messages: list[ChatMessage], **kwargs) -> str`.
+The same command parser handles model output and literal input. `run` needs a
+configured model or the explicit offline demo. The repository's
+[example config](../examples/config.toml) selects `echo` by default.
 
-`ChatMessage(role, content="", image=None, name="")` where `image` is base64
-PNG/JPEG for vision-capable providers.
+```sh
+python3 -m scubadive --config examples/config.toml models
+python3 -m scubadive --config examples/config.toml run --model echo "rehearse"
+```
+
+`echo` returns fixed commands. It does not interpret requests. To try another
+model, set `model` and `base_url` for the `local` entry and use `--model local`.
+The server must already be running. Use `api_key_env` to reference a variable
+when authentication is necessary. Keep keys out of config files.
+
+## What the provider receives
+
+A request includes the command instructions, saved global notes if present,
+recent conversation, the goal and previous results. Without vision there is no
+automatic capture. `run --vision` adds a **full display** before each decision,
+including the first. Model input leaves the process even when desktop actions
+are simulated. Use an endpoint you trust. Scubadive does not control its logs.
 
 ## Providers
 
@@ -16,63 +31,28 @@ PNG/JPEG for vision-capable providers.
 | `command` (also `cli`, `exec`) | `CommandModel` | Runs `spec.command`; JSON prompt on stdin; stdout is the reply |
 | `script` (also `python`) | `ScriptModel` | Calls `spec.extra["fn"]` in-process; returns `str` or `ModelResponse` |
 
-### OpenAI-compatible details
+### OpenAI-compatible endpoint
 
-- Endpoint: `base_url` (or `OPENAI_BASE_URL` env, or
-  `https://api.openai.com/v1`) + `/chat/completions`; a base already ending in
-  `/chat/completions` is used as-is.
-- Body: `{"model", "messages", "stream": false}`; `temperature` if set;
-  extra `spec.extra` keys other than `replies`/`reply` are merged with
-  `setdefault` (so raw provider options pass through).
-- Vision: a `ChatMessage` with `image` and role `user` becomes content parts
-  `[{"type":"text","text":...},{"type":"image_url","image_url":{"url":
-  "data:image/png;base64,<image>"}}]`.
-- Errors: HTTP failures raise `ModelError("model HTTP <code>: <body[:500]>")`;
-  connection errors `ModelError("model connection failed: ...")`; unexpected
-  JSON `ModelError("unexpected model response: ...")`.
-- Timeout: `kwargs["timeout"]` or `spec.extra["timeout"]` or 120 s.
+The URL is `base_url`, then `OPENAI_BASE_URL`, then the public OpenAI API
+base if neither is set. Scubadive appends `/chat/completions` unless the URL
+already ends in it. Set an explicit base for a local-only integration. The
+current image uses a `data:image/png;base64,` URL. The model must accept image
+parts. A request containing an image does not prove the model used it.
 
-### Command model details
+### Command provider
 
-- `spec.command` is argv (`["my-cli", "--flag"]`).
-- Stdin payload (JSON):
-  `{"model", "messages": [{"role","content", optional "name"}], "prompt": "role: content\n\n...", "reasoning": spec.reasoning}`.
-- Env: `SCUBADIVE_MODEL_API_KEY` is set from the resolved API key if present.
-- Non-zero exit raises `ModelError("command model exited <code>: <stderr[:500]>")`;
-  empty command `ModelError("command model has no command")`.
+Use only a program you trust. It runs with the caller's permissions and inherits
+the process environment. Rehearsal does not sandbox the provider. It receives
+JSON on stdin: `model`, `messages`, `prompt` and `reasoning`. Each message has
+`role` and `content`; optional `name` and `image` carry a name and base64 PNG.
+The `prompt` string contains text only. Write one desktop command per line to
+stdout. A nonzero exit is a provider error.
 
-## Configuration (`ModelSpec`)
+### Python model
 
-Fields: `id, provider, model, label, caption, base_url, api_key, api_key_env,
-command, reasoning, temperature, extra`.
-
-- `id` is the option name used in `--model`, `default_model`, and the HTTP
-  `/v1/models` response.
-- `api_key` wins; otherwise `os.environ[api_key_env]`.
-- `Config.default_model` defaults to `"echo"`. With no models configured,
-  `Config.model()` returns the built-in echo spec.
-- `ModelRegistry(specs)` provides `register, specs, spec(id), get(id),
-  complete(id, messages)`; unknown provider -> `ModelError("unknown model provider ...")`.
-
-Example TOML (also in `examples/config.toml`):
-
-```toml
-default_model = "local"
-
-[[models]]
-id = "local"
-provider = "openai-compatible"
-model = "qwen2.5-vl:7b"
-base_url = "http://localhost:11434/v1"
-api_key_env = "OLLAMA_API_KEY"
-temperature = 0.2
-
-[[models]]
-id = "echo"
-provider = "echo"
-[models.extra]
-reply = "move 10,10\nclick"
-```
+Supply a Python object with `complete(messages)` returning a string, or use a
+`script` model with a Python callable. A TOML file cannot embed a callable.
+See the [session example](recipes.md) and [configuration reference](reference-config.md).
 
 ## Adding a provider
 

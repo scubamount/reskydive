@@ -8,7 +8,7 @@ It is plain Markdown, deterministic, and regenerable.
 1. `overview.md`: what the project is and how to run it.
 2. `architecture.md`: module map and data flow.
 3. `command-language.md`: the exact command grammar and semantics.
-4. `command-language.md` (and `../docs/PROTOCOL.md` §2 for the raw contract).
+4. `recipes.md`: permission boundaries, review and offline replay.
 5. `reference-errors.md`: exact error strings; check here before changing
    messages, because tests assert them verbatim.
 6. `reference-config.md` / `reference-cli.md`: user-facing surface.
@@ -22,7 +22,7 @@ It is plain Markdown, deterministic, and regenerable.
   are asserted in `scubadive/tests/`. See `reference-errors.md`.
 - **Keep it stdlib-only** (`pyproject.toml` has `dependencies = []`). Optional
   external tools (`ffmpeg`, `screencapture`, `osascript`, `ydotool`, `grim`,
-  `powershell.exe`, PyObjC) must have graceful fallbacks.
+  `powershell.exe`, PyObjC) must fail visibly when unavailable.
 - **No OpenAI code or assets.** Behavior and wording follow `FINDINGS.md` and
   `docs/PROTOCOL.md`.
 - **Not a git repo upstream of you?** Check `git status` before edits; the
@@ -51,12 +51,14 @@ It is plain Markdown, deterministic, and regenerable.
 - `hold` on a mouse button stays `name="hold", action="mouse"` (not `down`).
 - `sleep` alone is a no-op; `sleep 250` and `sleep250` are 250 ms.
 - `parse_reply` is lenient and stops at the first bad line; `parse_commands`
-  is strict and raises. Replies over 8192 bytes are rejected by both
-  (`parse_reply` returns the error; `parse_commands` raises).
+  is strict and raises. `parse_reply` defaults to 8192 bytes. `parse_commands`
+  has no limit unless supplied. Never execute the prefix of an invalid batch.
+- Use `MemoryPlatform` for rehearsal. A demo, dry run or model claim does not
+  verify a desktop result. Only an independent app check can do that.
 - `session.history` is an **engine -> client** event (`SERVER_EVENTS`).
 - Task store methods are lock-guarded; a single `TaskStore` can be shared.
-- Platform capabilities drive validation: e.g. `confirm` needs `local_mac`,
-  `hotkey` needs `symbolic_hotkeys`, `text` needs `can_key_text`.
+- `confirm` needs `local_mac` and `text` needs `can_key_text`. Only symbolic
+  hotkeys need `symbolic_hotkeys`. The parser treats `hotkey ctrl+k` as `press`.
 
 ## Machine-readable metadata
 

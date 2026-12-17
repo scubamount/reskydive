@@ -1,47 +1,32 @@
-# Example Scubadive configuration for user-supplied models.
-#
-# Use with:  python3 -m scubadive --config examples/config.toml models
-#
-# Copy to ~/.config/scubadive/config.toml (or $SCUBADIVE_CONFIG) to make it the
-# default. No API key is required for the local example below; export
-# OLLAMA_API_KEY only if your server expects one.
+# Try the offline example: python3 -m scubadive --config examples/config.toml run "rehearse"
+# Global options belong above the first [[models]] table.
+default_model = "echo"
+# platform = "linux"  # Native selection only. Does not grant input or capture.
+# history_turns = 8
+# data_dir = "~/.local/share/scubadive"
+# max_command_bytes = 8192
+# host = "127.0.0.1"
+# port = 8765
 
-default_model = "local"
-
-# Any OpenAI-compatible chat endpoint (Ollama, vLLM, LM Studio, llama.cpp
-# server, OpenRouter, OpenAI, ...). The package POSTs to
-# <base_url>/chat/completions.
-[[models]]
-id = "local"
-label = "Local Qwen (Ollama)"
-caption = "Vision-capable local model."
-provider = "openai-compatible"
-model = "qwen2.5-vl:7b"
-base_url = "http://localhost:11434/v1"
-api_key_env = "OLLAMA_API_KEY"
-temperature = 0.2
-reasoning = "medium"
-
-# Offline deterministic model used for demos and tests. It replies with
-# extra.reply on every turn (or pops extra.replies in order).
 [[models]]
 id = "echo"
 provider = "echo"
 [models.extra]
-reply = "move 10,10\nclick"
+reply = "circle 80,60,12 red\nclick 80,60\nclick 80,60"
 
-# Run a local CLI as the model. The prompt arrives as a JSON object on stdin
-# and the reply text is read from stdout.
+# Select with --model local. Set model and base_url to match your server.
+# Use api_key_env only when the endpoint needs a key.
+[[models]]
+id = "local"
+provider = "openai-compatible"
+model = "qwen2.5-vl:7b"
+base_url = "http://localhost:11434/v1"
+# api_key_env = "OLLAMA_API_KEY"
+temperature = 0.2
+
+# A command provider runs a trusted program with your account's permissions.
+# It reads JSON on stdin and writes command lines to stdout.
 # [[models]]
 # id = "cli"
 # provider = "command"
 # command = ["python3", "/path/to/my_model.py"]
-# reasoning = "low"
-
-# Settings (optional; defaults shown):
-# platform = "macos"          # "", macos, linux, wsl, windows, memory
-# data_dir = "~/.local/share/scubadive"
-# history_turns = 8
-# max_command_bytes = 8192
-# host = "127.0.0.1"
-# port = 8765

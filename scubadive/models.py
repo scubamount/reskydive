@@ -34,13 +34,15 @@ class ModelError(Exception):
 class ChatMessage:
     role: str  # "system" | "user" | "assistant" | "tool"
     content: str = ""
-    image: Optional[str] = None  # base64 PNG/JPEG for vision-capable models
+    image: Optional[str] = None  # base64 PNG for vision-capable models
     name: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {"role": self.role, "content": self.content}
         if self.name:
             d["name"] = self.name
+        if self.image:
+            d["image"] = self.image
         return d
 
 
@@ -74,10 +76,7 @@ class _Provider(Protocol):
 class EchoModel(ChatModel):
     """Deterministic offline model.
 
-    Replies with whatever is configured in ``spec.extra["reply"]`` (a string
-    or a list popped in order); otherwise repeats the last user message as a
-    single comment-free command. ``spec.extra["sleep_ms"]`` can add a
-    ``sleepMILLISECONDS`` line.
+    Consume ``replies`` in order, then return ``reply`` or an empty string.
     """
 
     def complete(self, messages: list[ChatMessage], **kwargs: Any) -> str:
@@ -156,14 +155,13 @@ class OpenAICompatibleModel(ChatModel):
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:500]
-            raise ModelError(f"model HTTP {exc.code}: {detail}") from exc
-        except urllib.error.URLError as exc:
-            raise ModelError(f"model connection failed: {exc.reason}") from exc
+            raise ModelError(f"model HTTP {exc.code}") from exc
+        except urllib.error.URLError:
+            raise ModelError("model connection failed") from None
         try:
             content = payload["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
-            raise ModelError(f"unexpected model response: {payload!r}") from exc
+            raise ModelError("unexpected model response") from exc
         if isinstance(content, list):
             content = "".join(
                 part.get("text", "") for part in content if isinstance(part, dict)
@@ -199,12 +197,12 @@ class CommandModel(ChatModel):
                 timeout=float(kwargs.get("timeout") or 120),
                 check=False,
             )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise ModelError(f"command model failed: {exc}") from exc
+        except subprocess.TimeoutExpired:
+            raise ModelError("command model timed out") from None
+        except OSError:
+            raise ModelError("could not start command model") from None
         if proc.returncode != 0:
-            raise ModelError(
-                f"command model exited {proc.returncode}: {proc.stderr.decode('utf-8', 'replace')[:500]}"
-            )
+            raise ModelError(f"command model exited {proc.returncode}")
         return proc.stdout.decode("utf-8", "replace")
 
 

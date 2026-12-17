@@ -1,19 +1,20 @@
 # Overview
 
-**Scubadive** is a clean-room desktop computer-use agent in Python 3.11+ with
-**no runtime dependencies** and **user-supplied models**. It rebuilds the
-observable behavior of the original macOS desktop agent shown in
-`FINDINGS.md`.
+Scubadive turns a model reply into desktop commands you can inspect. Run the
+same command sequence against a virtual screen before granting desktop input.
+The Python core requires Python 3.11 or later and no third-party packages.
+Native operations depend on the host, helpers and permissions.
 
-It has two halves:
+## Quick start
 
-1. `FINDINGS.md` + `rea-evidence/`: the reverse-engineering record of the
-   original macOS app (bundle layout, architecture, wire protocol, command
-   language, models/auth/telemetry, local persistence).
-2. `scubadive/`: the clean-room implementation that reproduces the documented,
-   observable behavior: the line-based desktop command language, the
-   desktop-control executor, the glass drawing/ink model, the v1 event
-   vocabulary, and the task store. `docs/PROTOCOL.md` is the wire contract.
+```sh
+python3 -m scubadive exec --platform memory --record two-clicks.jsonl 'circle 80,60,12 red\nclick 80,60\nclick 80,60'
+python3 -m scubadive replay two-clicks.jsonl
+```
+
+Only the second click reaches the memory backend. The first dismisses the
+circle. Replay displays the record without running commands. See the
+[recipes](recipes.md) for model, Python and HTTP examples.
 
 ## What is in the box
 
@@ -25,36 +26,22 @@ It has two halves:
 | Platforms | `scubadive/platforms/` | `macos`, `linux` (Omarchy/Wayland/X11), `wsl`, `windows`, `memory` |
 | Models | `scubadive/models.py`, `scubadive/config.py` | `echo`, `openai-compatible`, `command`, `script` providers and `ModelSpec` config |
 | Session loop | `scubadive/session.py`, `scubadive/prompts.py` | model -> parse -> execute -> feedback/picture -> model; system prompt |
+| Action record | `scubadive/records.py` | Keeps outcomes without raw command text or images |
 | Wire protocol | `scubadive/protocol.py` | Scubadive v1 event vocabulary, 65,536-byte frame limit, decoder |
 | Task store | `scubadive/store.py` | SQLite schema modelled on `primary.sqlite3` v2, thread-safe |
 | Media helpers | `scubadive/codec.py` | 48 kHz stereo PCM checks, Opus via ffmpeg, Annex B AVC/HEVC parsing, frame-token estimate |
 | Interfaces | `scubadive/cli.py`, `scubadive/server.py` | `scubadive` CLI and a stdlib HTTP engine |
 
-## Quick start
-
-```sh
-python3 -m pytest scubadive/tests -q         # 91 tests
-python3 -m scubadive platforms                # list backends, show detected
-python3 -m scubadive prompt --width 1920 --height 1080
-python3 -m scubadive run --platform memory "click the button"   # offline echo model
-python3 -m scubadive run --config examples/config.toml "open Safari"
-python3 -m scubadive serve --port 8765        # HTTP engine
-```
-
-There is no build step and no third-party requirement. `pip install -e .`
-installs the `scubadive` console script; `python3 -m scubadive` works from the
-checkout.
-
 ## Repository layout
 
 ```
-FINDINGS.md            reverse-engineering findings (source of truth)
+FINDINGS.md            historical findings about the original app
 rea-evidence/          raw analysis artifacts (strings, reflection, Mach-O, xrefs)
 docs/PROTOCOL.md       observable wire/command/store contract
 docs/ARCHITECTURE.md   implementation walkthrough
 scubadive/             clean-room package (stdlib only)
 scubadive/platforms/   per-OS backends
-scubadive/tests/       pytest suite (91 tests)
+scubadive/tests/       pytest tests and offline fixtures
 tools/build_wiki.py    regenerates the generated pages of this wiki
 tools/findrefs.py      ARM64 code-reference scanner used for RE
 examples/config.toml   sample user-model configuration
@@ -67,10 +54,10 @@ llm-wiki/              this wiki
   error strings and limits are reproduced because they are the contract.
 - **Stdlib only**: `urllib`, `sqlite3`, `subprocess`, `http.server`, `json`,
   `tomllib`, `dataclasses`. `ffmpeg` is optional (Opus helpers only). PyObjC
-  Quartz is optional on macOS (shell fallback otherwise).
+  Quartz is needed for the native macOS adapter.
 - **Pluggable models**: any OpenAI-compatible endpoint, local CLI, Python
   callable, or the offline echo model.
-- **Testable offline**: `MemoryPlatform` records every action; the echo model
+- **Testable offline**: `MemoryPlatform` records simulated input; the echo model
   makes end-to-end tests deterministic.
 
 ## Known omissions (out of clean-room scope)

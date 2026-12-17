@@ -9,95 +9,95 @@
       "sha256": "908fbb15b7318b59c47bbbe0d6acc23a6e35181f3f77ffc9536d5204aca9f3b7"
     },
     {
-      "bytes": 4557,
+      "bytes": 3992,
       "curated": true,
       "description": "What the project is, how it is laid out, and how to run it.",
       "path": "overview.md",
-      "sha256": "8f1d8886bd593b2d5e0a32075d1af4a83624c50556b4b35beac48cf3f2c13fb1"
+      "sha256": "94816c8cef5b25525a41d7b5ec9b9f7bfd67ef244bde939aeff0240fe2e55818"
     },
     {
-      "bytes": 3459,
+      "bytes": 3643,
       "curated": true,
       "description": "How an LLM/agent should read this wiki and use the package.",
       "path": "agent-guide.md",
-      "sha256": "079988ab35208b3235f5d9d6951d64068e9828bd2789211b7bf102cb46a61d96"
+      "sha256": "d181ee8260e1f0cd3fa6cb9a73aed399130e4674db8913129207c60d6143a132"
     },
     {
-      "bytes": 6999,
+      "bytes": 7175,
       "curated": true,
       "description": "Module map, data flow, and the session loop.",
       "path": "architecture.md",
-      "sha256": "18107e00d8ff0119466385c224f1d4d0c3e75f6ebe200c1b085f79aed70713c6"
+      "sha256": "d0f32b0f55fa44c77cd44db6ada01c9b6f9aaef2b1057e4bec7062024706c825"
     },
     {
-      "bytes": 7393,
+      "bytes": 7995,
       "curated": true,
       "description": "The line-based desktop command language and its semantics.",
       "path": "command-language.md",
-      "sha256": "94d96020d4f3b080d6c040c4d758bd8fdd64715ecd5f4546b3875768d94a6cc4"
+      "sha256": "9d7d926098b559394b2e3106b31acb91c969a86cfa7651d7e4c19f0ec7c31e4f"
     },
     {
-      "bytes": 3634,
+      "bytes": 3253,
       "curated": true,
       "description": "User-supplied model providers and how to configure or add one.",
       "path": "models.md",
-      "sha256": "39a2ee300b6a09b812f981ecab2a3c6c7d1fd5453fd7bb90bbb9a232bf76fb55"
+      "sha256": "ce96f31c225ff00b551640aa192901c9da92d1100bbdfb31b8bb33a00dd457b8"
     },
     {
-      "bytes": 4874,
+      "bytes": 4075,
       "curated": true,
       "description": "Platform backends, capabilities, and platform dependencies.",
       "path": "platforms.md",
-      "sha256": "c875139680d8443c92eb14d15158086cfb7e819101f4bc28bf5c82144d9867c7"
+      "sha256": "17a39d879de7dffd913a1de64e16a6d12e66ab53ed87e8779eacaca2a25b54bf"
     },
     {
-      "bytes": 5053,
+      "bytes": 7686,
       "curated": true,
       "description": "Copy-paste usage recipes for CLI, Python, HTTP, and models.",
       "path": "recipes.md",
-      "sha256": "46e79bf101dd1f01dd4d34982ee90f83e54f01116cdcf50c1fd250e8726cfbe6"
+      "sha256": "9249479a4dcd9d0dbbefbc2ad1dbdc0ef578249b8f99f688b2573090084bb66b"
     },
     {
-      "bytes": 3410,
+      "bytes": 3615,
       "curated": true,
       "description": "Terms used across the codebase and findings.",
       "path": "glossary.md",
-      "sha256": "ac52d08be8a2c35b895a85c6c65bf36885ec3c40b98b64942ca73b3a70fea064"
+      "sha256": "600ee770598d61aa2a0642fe31a5824158176c9eb117a7b38df6eaac035950b6"
     },
     {
-      "bytes": 965,
+      "bytes": 1449,
       "curated": false,
       "description": "Auto-generated CLI command and option reference (from scubadive.cli).",
       "path": "reference-cli.md",
-      "sha256": "912062d87d9428b9146b7086b16ef077d047170b54b11d7c8a5a25946b1c073f"
+      "sha256": "a7b84393550357964667989c56616981a0aa7a468c0860329505cc1b456a6f65"
     },
     {
-      "bytes": 2174,
+      "bytes": 2512,
       "curated": false,
       "description": "Auto-generated Config / ModelSpec fields and defaults.",
       "path": "reference-config.md",
-      "sha256": "e11f696c1184f517c8fb9fe3f280d150053e153a7af33bb416901f2818c3d8ef"
+      "sha256": "b2b05a1e4e7c8529910f9fe9bb1811a48e8afb94b2be2742c4880de72db636a1"
     },
     {
-      "bytes": 1686,
+      "bytes": 1749,
       "curated": false,
       "description": "Auto-generated Scubadive v1 event vocabulary and limits.",
       "path": "reference-events.md",
-      "sha256": "d40729e6c74df97fd28a5d2ea0f742f8cb42a54130b28d4f863fc12218b77a70"
+      "sha256": "9c99c559d85c5372a510f23eaa983ced4489cc5af64c700d551030bfd4657818"
     },
     {
-      "bytes": 12193,
+      "bytes": 16170,
       "curated": false,
       "description": "Auto-generated user-facing error strings with source locations.",
       "path": "reference-errors.md",
-      "sha256": "e4416b8ac7b519ed26bfd624b687edf1d7b3fc0db63b061fd2f5cbfdd4cf43ef"
+      "sha256": "72ed8a929d437c7526eccbae2617ba9f45fcf42dedf0e6a7e8830d0a78d6ce89"
     },
     {
-      "bytes": 22506,
+      "bytes": 24294,
       "curated": false,
       "description": "Auto-generated module, class, and function index with docstrings.",
       "path": "reference-symbols.md",
-      "sha256": "4d9c123d89866f85dd2f870846ca34b03f8e30e7a24b7584588064e433c64e2a"
+      "sha256": "8949ea661339ea5e30c0077658186ab8692e23f6afa79087dc664ca0c8098865"
     },
     {
       "bytes": 3535,
@@ -107,11 +107,11 @@
       "sha256": "40927391cbfeceed1d20f8ab4ef2497e30e4ab25aea8122913afe191a9dbed34"
     },
     {
-      "bytes": 3333,
+      "bytes": 10005,
       "curated": false,
       "description": "Auto-generated test inventory grouped by test module.",
       "path": "reference-tests.md",
-      "sha256": "b9dcca8ed8053797f1237c662f6b7a4d270fe2e1a36252d6ca7df547f0ba2ee3"
+      "sha256": "8b50d8089e77b805cd38dd22254439773578b3b0a52980a9b75ce82ab65f2725"
     }
   ],
   "wiki": "scubadive LLM wiki"

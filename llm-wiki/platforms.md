@@ -1,114 +1,57 @@
-# Platforms
+# Platforms and evidence
 
-`scubadive/platforms/` defines one `Platform` protocol (`base.py`) and five
-backends. Selection: explicit `--platform` / `Config.platform` /
-`SCUBADIVE_PLATFORM`, else `detect_platform()`.
+`python3 -m scubadive platforms` lists adapters. The star marks the selected
+platform. It does not test a display, send input or ask for permissions.
+`exec`, `run` and `Session` default to memory input even on a machine with
+native helpers installed. Check [permissions and migration](recipes.md) first.
 
-## Detection (`platforms/__init__.py`)
+## What is tested
 
-```
-SCUBADIVE_PLATFORM env  -> that name
-sys.platform darwin   -> macos
-sys.platform win*     -> windows
-WSL_DISTRO_NAME env or "microsoft" in /proc/version -> wsl
-sys.platform linux    -> linux
-otherwise             -> memory
-```
+| Target | Check | What that check cannot prove |
+| --- | --- | --- |
+| Memory | Two-click [installed-wheel test](../tools/smoke_install.py) and [record tests](../scubadive/tests/test_records.py) | Native input, visible effects or model understanding |
+| Linux X11 | [Private X server fixture](../tools/smoke_x11.py): Tk field, button callback, decoded capture and crop pixels, missing helpers | Wayland, another display server or a physical desktop |
+| Linux Wayland | [Adapter tests](../scubadive/tests/test_native_adapters.py) with controlled helpers | Compositor access, real shortcut delivery or capture permissions |
+| macOS | Adapter tests and package installation are separate from live use | Accessibility and Screen Recording permissions, real input or Retina mapping |
+| Windows | Adapter tests and a Windows packaging job | Which window receives input, Unicode delivery or real monitor geometry |
+| WSL | Tests of the shared Windows bridge | A real WSL process changing a Windows application |
 
-`get_platform(name, **kwargs)`: aliases `mock`/`test` -> `memory`, `win`/`win32`
--> `windows`; unknown raises `ValueError("unknown platform ...")`.
-All backends accept `dry_run=True` (records actions instead of executing OS
-calls) and expose `displays()`, `picture()`, `screenshot()`, `pointer()`.
+The [CI definition](../.github/workflows/ci.yml) describes checks, not their
+results. Look up the [run for the revision](https://github.com/scubamount/scubadive/actions/workflows/ci.yml)
+before relying on a row. Only the Linux X11 fixture is designed to operate a
+real test window. Native macOS, Windows, WSL and Wayland remain unverified.
+A skipped or unavailable job gives no evidence. Require a passing matrix on
+the exact commit before tagging a preview. Never run untrusted PR code on a
+personal desktop to fill a missing row.
 
-## Capabilities
+## Choosing an adapter
 
-`PlatformCapabilities(name, symbolic_hotkeys, confirm, local_mac, ink,
-drawings, screenshots, key_names, can_key_text)`.
+For an explicit native operation, the CLI uses `--platform`, then the config
+`platform`, then detection. `detect_platform()` checks `SCUBADIVE_PLATFORM`
+before using the OS and WSL markers. A library call to `get_platform(name)`
+selects an adapter directly. With `dry_run=True`, session records retain the
+adapter name but mark successful actions `simulated`. The session does not
+call the app observer. A dry run cannot prove helper or permission availability.
 
-| Backend | symbolic_hotkeys | confirm | local_mac | can_key_text | Notes |
-| --- | --- | --- | --- | --- | --- |
-| `macos` | yes | yes | yes | yes | Quartz via PyObjC if installed; else screencapture/osascript/pbcopy |
-| `linux` | no | yes | no | yes | ydotool/grim (Wayland/Omarchy/Hyprland), xdotool/import/scrot (X11) |
-| `wsl` | no | yes | no | yes | PowerShell + User32 interop |
-| `windows` | no | yes | no | yes | Same interop as WSL, distinct capability name |
-| `memory` | yes | yes | yes | yes | Virtual pointer/keys/clipboard; records `events` |
+| Adapter | Native requirements and limits |
+| --- | --- |
+| `linux` on X11 | An X display, `xdotool` for input, `xrandr` or `xdotool` for geometry, ImageMagick `import` or `scrot` for capture. Installing `grim` does not make it an X11 capture tool. |
+| `linux` on Wayland | Hyprland geometry and pointer access through `hyprctl`. `ydotool` requires its input service. Text needs `wtype`, capture needs `grim`. Wheel scrolling is unavailable. |
+| `macos` | PyObjC Quartz for geometry and input, `screencapture` for PNGs, AppKit for image clipboard. The OS can deny input or capture. |
+| `windows` | Windows PowerShell or PowerShell Core, User32 and System.Drawing. No image clipboard operation. |
+| `wsl` | Windows executable interop and an interactive Windows session. The target is Windows, not a Linux window. No image clipboard operation. |
+| `memory` | Virtual pointer, key and mouse state and an event list. No desktop pixels. |
 
-`local_mac` drives `confirm` (`The confirm command requires the local Mac.`);
-`symbolic_hotkeys` drives `hotkey`/`symbolic`; `can_key_text=False` blocks
-`text`; `key_names` restricts accepted keys when not `can_key_text`.
+The `PlatformCapabilities` flags are operation hints. A present executable
+can still fail. Native adapters reject unsupported symbolic hotkeys. Capture
+commands use picture points, which can differ from the pixel dimensions of a
+PNG. A requested region must be inside the picture and have positive area.
 
-## Platform protocol
+## How to qualify another desktop
 
-```python
-class Platform(Protocol):
-    name: str
-    capabilities: PlatformCapabilities
-    def displays(self) -> list[DisplayInfo]
-    def picture(self, display_id="") -> Picture
-    def screenshot(self, display_id="") -> Screenshot
-    def pointer(self) -> PointerState
-    def move_to(self, x, y, duration_ms=0.0) -> None
-    def click(self, button="left", count=1) -> None
-    def mouse_down(self, button="left") -> None
-    def mouse_up(self, button="left") -> None
-    def scroll(self, dy, dx=0) -> None
-    def key_down(self, key, modifiers=None) -> None
-    def key_up(self, key, modifiers=None) -> None
-    def type_text(self, text) -> None
-    def symbolic_hotkey(self, name) -> None
-    def set_clipboard(self, text) -> None
-    def sleep_ms(self, ms) -> None
-```
-
-Supporting types: `DisplayInfo(id, x, y, width, height, primary, name)` with
-`picture()`; `Screenshot(picture, png, display_id, source)` with
-`as_base64()`; `PointerState(x, y, display_id)`.
-
-## Backend notes
-
-### macOS (`platforms/macos.py`)
-
-- Uses `Quartz` when importable; otherwise shell fallbacks.
-- `displays()`: `CGGetActiveDisplayList` or `system_profiler -json` fallback
-  to 1920x1080.
-- Screenshot: `screencapture -x -t png`.
-- Input: `CGEvent` move/click/scroll/key, unicode keyboard events or osascript
-  for `type_text`, `pbcopy` for clipboard, `set_clipboard_image` available.
-- Symbolic hotkeys map to synthetic Carbon key events.
-- Key maps: `KEY_CODES` (ANSI virtual keys), `MODIFIER_FLAGS`,
-  `SYMBOLIC_HOTKEY_CODES`.
-
-### Linux / Omarchy (`platforms/linux.py`)
-
-- Displays: `hyprctl monitors -j` on Hyprland; `xrandr` on X11; fallback.
-- Screenshots: `grim` (Wayland) / `import` / `scrot`.
-- Input: `ydotool` (keycodes in `KEY_CODES_YDOTOOL`, modifiers
-  `MODIFIER_CODES`) or `xdotool`.
-- `symbolic_hotkey` maps a subset (`spotlight`, `show_desktop`, `space_left`,
-  `space_right`, ...) to key combos.
-- Clipboard: `wl-copy` / `xclip` / `xsel`.
-- Headless/CI mode records actions if tools are missing.
-
-### WSL (`platforms/wsl.py`) and Windows (`platforms/windows.py`)
-
-- PowerShell scripts import `user32.dll` and System.Drawing:
-  virtual screen metrics, base64 PNG screenshot, `GetCursorPos`/`SetCursorPos`,
-  `mouse_event` (wheel flag 0x0800), `keybd_event`, `Set-Clipboard`.
-- `VK_CODES` maps key names; `CHAR_VK` handles punctuation for text.
-- `WindowsPlatform` subclasses `WSLPlatform` with `name="windows"` and the
-  Windows capability profile (same `confirm=True`, no local Mac).
-- Dry-run/fallback records actions when `powershell.exe` is absent.
-
-### Memory (`platforms/base.py`)
-
-`MemoryPlatform(width=1920, height=1080, dry_run=False)` keeps a virtual
-pointer, held buttons/keys, clipboard, and an `events` list of tuples
-(`("move", x, y, duration_ms)`, `("click", button, count, x, y)`,
-`("key_down", key, modifiers)`, `("type_text", text)`, ...). Used by tests,
-offline demos, and `--platform memory`.
-
-## Testing platforms
-
-`python3 -m scubadive platforms` lists all five backends with display counts
-and capability flags and marks the detected one with `*`.
-Tests (`scubadive/tests/test_platforms.py`) exercise each backend in dry-run mode.
+Use a dedicated session and an installed wheel. Record the commit, OS,
+interpreter, display scale and adapter. Read back the exact typed text and
+button callback from a disposable app. Decode the full image and crop, check
+marker pixels and repeat with the helper missing or permission denied. For
+WSL, read the result in the Windows app. A successful Python return or a
+screenshot of an unrelated window is insufficient.
