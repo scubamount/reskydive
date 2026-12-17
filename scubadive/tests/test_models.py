@@ -151,3 +151,43 @@ def test_openai_compatible_http_error(server):
     )
     with pytest.raises(ModelError, match="HTTP 500"):
         OpenAICompatibleModel(spec).complete([ChatMessage(role="user", content="x")])
+
+
+def test_command_model_receives_newest_screenshot(tmp_path):
+    import base64
+    import sys
+
+    from scubadive.config import ModelSpec
+    from scubadive.models import ChatMessage, CommandModel
+
+    script = tmp_path / "echo_image.py"
+    script.write_text(
+        "import json, os, sys\n"
+        "p = json.load(sys.stdin)\n"
+        "data = open(p['image_path'], 'rb').read()\n"
+        "print(p['image_path'] == os.environ['SCUBADIVE_IMAGE'], data.decode())\n"
+    )
+    spec = ModelSpec(id="cli", provider="command", command=[sys.executable, str(script)])
+    old = base64.b64encode(b"old").decode()
+    new = base64.b64encode(b"new").decode()
+    reply = CommandModel(spec).complete(
+        [
+            ChatMessage(role="user", content="first", image=old),
+            ChatMessage(role="assistant", content="move 1,1"),
+            ChatMessage(role="user", content="next", image=new),
+        ]
+    )
+    assert reply.split() == ["True", "new"]
+    assert not list(tmp_path.glob("scubadive-*.png"))
+
+
+def test_command_model_without_screenshot_sends_null_path(tmp_path):
+    import sys
+
+    from scubadive.config import ModelSpec
+    from scubadive.models import ChatMessage, CommandModel
+
+    script = tmp_path / "path.py"
+    script.write_text("import json, sys\nprint(json.load(sys.stdin)['image_path'])\n")
+    spec = ModelSpec(id="cli", provider="command", command=[sys.executable, str(script)])
+    assert CommandModel(spec).complete([ChatMessage(role="user", content="hi")]).strip() == "None"

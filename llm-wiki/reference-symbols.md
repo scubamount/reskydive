@@ -189,59 +189,59 @@ Source: `scubadive/models.py` (module docstring: Chat model providers with plugg
 
 ### `class ModelError`(Exception)
 
-- Line 29. Raised when a model provider fails to produce a reply.
+- Line 31. Raised when a model provider fails to produce a reply.
 
 ### `class ChatMessage`
 
-- Line 34. 
-  - `to_dict(self) -> dict[str, Any]` (line 40)
+- Line 36. 
+  - `to_dict(self) -> dict[str, Any]` (line 42)
 
 ### `class ChatModel`
 
-- Line 48. Base chat model interface.
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 53)
-  - `__call__(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 56)
+- Line 50. Base chat model interface.
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 55)
+  - `__call__(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 58)
 
 ### `class ModelResponse`
 
-- Line 61. 
+- Line 63. 
 
 ### `class _Provider`(Protocol)
 
-- Line 68. 
-  - `__call__(self, spec: ModelSpec, messages: list[ChatMessage], **kwargs: Any) -> ModelResponse` (line 69)
+- Line 70. 
+  - `__call__(self, spec: ModelSpec, messages: list[ChatMessage], **kwargs: Any) -> ModelResponse` (line 71)
 
 ### `class EchoModel`(ChatModel)
 
-- Line 74. Deterministic offline model.
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 83)
+- Line 76. Deterministic offline model.
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 85)
 
 ### `class OpenAICompatibleModel`(ChatModel)
 
-- Line 116. POST /v1/chat/completions to any OpenAI-compatible server.
-  - `__init__(self, spec: ModelSpec)` (line 119)
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 132)
+- Line 118. POST /v1/chat/completions to any OpenAI-compatible server.
+  - `__init__(self, spec: ModelSpec)` (line 121)
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 134)
 
 ### `class CommandModel`(ChatModel)
 
-- Line 174. Run a local command. Prompt is passed as JSON on stdin, reply on stdout.
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 177)
+- Line 176. Run a local command. Prompt is passed as JSON on stdin, reply on stdout.
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 179)
 
 ### `class ScriptModel`(ChatModel)
 
-- Line 211. In-process Python callable: fn(messages, **kwargs) -> str.
-  - `__init__(self, spec: ModelSpec, fn: Callable[..., str] | None=None)` (line 214)
-  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 218)
+- Line 230. In-process Python callable: fn(messages, **kwargs) -> str.
+  - `__init__(self, spec: ModelSpec, fn: Callable[..., str] | None=None)` (line 233)
+  - `complete(self, messages: list[ChatMessage], **kwargs: Any) -> str` (line 237)
 
 ### `class ModelRegistry`
 
-- Line 227. Resolves ModelSpec ids to ChatModel instances.
-  - `__init__(self, specs: Optional[Iterable[ModelSpec]]=None)` (line 230)
-  - `register(self, spec: ModelSpec) -> None` (line 235)
-  - `specs(self) -> list[ModelSpec]` (line 238)
-  - `spec(self, model_id: str) -> ModelSpec` (line 241)
-  - `get(self, model_id: str) -> ChatModel` (line 246)
-  - `complete(self, model_id: str, messages: list[ChatMessage], **kwargs: Any) -> str` (line 259)
+- Line 246. Resolves ModelSpec ids to ChatModel instances.
+  - `__init__(self, specs: Optional[Iterable[ModelSpec]]=None)` (line 249)
+  - `register(self, spec: ModelSpec) -> None` (line 254)
+  - `specs(self) -> list[ModelSpec]` (line 257)
+  - `spec(self, model_id: str) -> ModelSpec` (line 260)
+  - `get(self, model_id: str) -> ChatModel` (line 265)
+  - `complete(self, model_id: str, messages: list[ChatMessage], **kwargs: Any) -> str` (line 278)
 
 
 ## `scubadive.platforms.__init__`

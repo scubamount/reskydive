@@ -15,9 +15,11 @@ Models are described by ``ModelSpec`` in scubadive.config.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import subprocess
+import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -182,12 +184,23 @@ class CommandModel(ChatModel):
         env = dict(os.environ)
         if self.spec.resolved_api_key():
             env.setdefault("SCUBADIVE_MODEL_API_KEY", self.spec.resolved_api_key())
+        # The newest screenshot is written to a temporary PNG so command models
+        # (local CLIs) can see the screen; its path is in the payload and in
+        # SCUBADIVE_IMAGE.
+        image = next((m.image for m in reversed(messages) if m.image), None)
+        image_path = None
+        if image:
+            fd, image_path = tempfile.mkstemp(prefix="scubadive-", suffix=".png")
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(base64.b64decode(image))
+            env["SCUBADIVE_IMAGE"] = image_path
         payload = json.dumps(
             {
                 "model": self.spec.model or self.spec.id,
                 "messages": [m.to_dict() for m in messages],
                 "prompt": prompt,
                 "reasoning": self.spec.reasoning,
+                "image_path": image_path,
             }
         )
         try:
@@ -201,6 +214,12 @@ class CommandModel(ChatModel):
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise ModelError(f"command model failed: {exc}") from exc
+        finally:
+            if image_path:
+                try:
+                    os.unlink(image_path)
+                except OSError:
+                    pass
         if proc.returncode != 0:
             raise ModelError(
                 f"command model exited {proc.returncode}: {proc.stderr.decode('utf-8', 'replace')[:500]}"

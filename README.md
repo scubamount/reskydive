@@ -75,7 +75,8 @@ reply = "move 10,10\nclick"
 
 Providers: `openai-compatible` (POST `<base_url>/chat/completions`, vision
 `image_url` data URLs), `command` (argv command; JSON prompt on stdin, reply on
-stdout), `script` (in-process callable), `echo` (offline deterministic).
+stdout; the newest screenshot is written to a temporary PNG whose path is in
+the payload's `image_path` and in `$SCUBADIVE_IMAGE`), `script` (in-process callable), `echo` (offline deterministic).
 
 ## Library usage
 

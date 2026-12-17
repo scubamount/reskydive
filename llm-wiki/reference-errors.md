@@ -185,15 +185,15 @@ produce; tests assert many of them verbatim.
 
 ## `scubadive.models`
 
-- L160: `model HTTP {exc.code}: {detail}`
-- L162: `model connection failed: {exc.reason}`
-- L166: `unexpected model response: {payload!r}`
-- L180: `command model has no command`
-- L203: `command model failed: {exc}`
-- L205: `command model exited {proc.returncode}: {proc.stderr.decode('utf-8', 'replace')[:500]}`
-- L220: `script model has no callable`
-- L243: `unknown model {model_id!r}`
-- L257: `unknown model provider {spec.provider!r}`
+- L162: `model HTTP {exc.code}: {detail}`
+- L164: `model connection failed: {exc.reason}`
+- L168: `unexpected model response: {payload!r}`
+- L182: `command model has no command`
+- L216: `command model failed: {exc}`
+- L224: `command model exited {proc.returncode}: {proc.stderr.decode('utf-8', 'replace')[:500]}`
+- L239: `script model has no callable`
+- L262: `unknown model {model_id!r}`
+- L276: `unknown model provider {spec.provider!r}`
 
 ## `scubadive.platforms.__init__`
 

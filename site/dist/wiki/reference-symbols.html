@@ -111,25 +111,25 @@
 <h2 id="scubadive-models"><code>scubadive.models</code></h2>
 <p>Source: <code>scubadive/models.py</code> (module docstring: Chat model providers with pluggable user-supplied models.)</p>
 <h3 id="class-modelerror-exception"><code>class ModelError</code>(Exception)</h3>
-<ul><li>Line 29. Raised when a model provider fails to produce a reply.</li></ul>
+<ul><li>Line 31. Raised when a model provider fails to produce a reply.</li></ul>
 <h3 id="class-chatmessage"><code>class ChatMessage</code></h3>
-<ul><li>Line 34. <ul><li><code>to_dict(self) -&gt; dict[str, Any]</code> (line 40)</li></ul></li></ul>
+<ul><li>Line 36. <ul><li><code>to_dict(self) -&gt; dict[str, Any]</code> (line 42)</li></ul></li></ul>
 <h3 id="class-chatmodel"><code>class ChatModel</code></h3>
-<ul><li>Line 48. Base chat model interface.<ul><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 53)</li><li><code>__call__(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 56)</li></ul></li></ul>
+<ul><li>Line 50. Base chat model interface.<ul><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 55)</li><li><code>__call__(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 58)</li></ul></li></ul>
 <h3 id="class-modelresponse"><code>class ModelResponse</code></h3>
-<ul><li>Line 61. </li></ul>
+<ul><li>Line 63. </li></ul>
 <h3 id="class-provider-protocol"><code>class _Provider</code>(Protocol)</h3>
-<ul><li>Line 68. <ul><li><code>__call__(self, spec: ModelSpec, messages: list[ChatMessage], **kwargs: Any) -&gt; ModelResponse</code> (line 69)</li></ul></li></ul>
+<ul><li>Line 70. <ul><li><code>__call__(self, spec: ModelSpec, messages: list[ChatMessage], **kwargs: Any) -&gt; ModelResponse</code> (line 71)</li></ul></li></ul>
 <h3 id="class-echomodel-chatmodel"><code>class EchoModel</code>(ChatModel)</h3>
-<ul><li>Line 74. Deterministic offline model.<ul><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 83)</li></ul></li></ul>
+<ul><li>Line 76. Deterministic offline model.<ul><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 85)</li></ul></li></ul>
 <h3 id="class-openaicompatiblemodel-chatmodel"><code>class OpenAICompatibleModel</code>(ChatModel)</h3>
-<ul><li>Line 116. POST /v1/chat/completions to any OpenAI-compatible server.<ul><li><code>__init__(self, spec: ModelSpec)</code> (line 119)</li><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 132)</li></ul></li></ul>
+<ul><li>Line 118. POST /v1/chat/completions to any OpenAI-compatible server.<ul><li><code>__init__(self, spec: ModelSpec)</code> (line 121)</li><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 134)</li></ul></li></ul>
 <h3 id="class-commandmodel-chatmodel"><code>class CommandModel</code>(ChatModel)</h3>
-<ul><li>Line 174. Run a local command. Prompt is passed as JSON on stdin, reply on stdout.<ul><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 177)</li></ul></li></ul>
+<ul><li>Line 176. Run a local command. Prompt is passed as JSON on stdin, reply on stdout.<ul><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 179)</li></ul></li></ul>
 <h3 id="class-scriptmodel-chatmodel"><code>class ScriptModel</code>(ChatModel)</h3>
-<ul><li>Line 211. In-process Python callable: fn(messages, **kwargs) -&gt; str.<ul><li><code>__init__(self, spec: ModelSpec, fn: Callable[..., str] | None=None)</code> (line 214)</li><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 218)</li></ul></li></ul>
+<ul><li>Line 230. In-process Python callable: fn(messages, **kwargs) -&gt; str.<ul><li><code>__init__(self, spec: ModelSpec, fn: Callable[..., str] | None=None)</code> (line 233)</li><li><code>complete(self, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 237)</li></ul></li></ul>
 <h3 id="class-modelregistry"><code>class ModelRegistry</code></h3>
-<ul><li>Line 227. Resolves ModelSpec ids to ChatModel instances.<ul><li><code>__init__(self, specs: Optional[Iterable[ModelSpec]]=None)</code> (line 230)</li><li><code>register(self, spec: ModelSpec) -&gt; None</code> (line 235)</li><li><code>specs(self) -&gt; list[ModelSpec]</code> (line 238)</li><li><code>spec(self, model_id: str) -&gt; ModelSpec</code> (line 241)</li><li><code>get(self, model_id: str) -&gt; ChatModel</code> (line 246)</li><li><code>complete(self, model_id: str, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 259)</li></ul></li></ul>
+<ul><li>Line 246. Resolves ModelSpec ids to ChatModel instances.<ul><li><code>__init__(self, specs: Optional[Iterable[ModelSpec]]=None)</code> (line 249)</li><li><code>register(self, spec: ModelSpec) -&gt; None</code> (line 254)</li><li><code>specs(self) -&gt; list[ModelSpec]</code> (line 257)</li><li><code>spec(self, model_id: str) -&gt; ModelSpec</code> (line 260)</li><li><code>get(self, model_id: str) -&gt; ChatModel</code> (line 265)</li><li><code>complete(self, model_id: str, messages: list[ChatMessage], **kwargs: Any) -&gt; str</code> (line 278)</li></ul></li></ul>
 <h2 id="scubadive-platforms-init"><code>scubadive.platforms.__init__</code></h2>
 <p>Source: <code>scubadive/platforms/__init__.py</code> (module docstring: Platform backends: macOS, Linux/Omarchy, WSL, Windows, and in-memory.)</p>
 <ul><li><code>detect_platform() -&gt; str</code> (line 36)</li><li><code>get_platform(name: str | None=None, **kwargs)</code> (line 51): Return a Platform implementation for <code>name</code> (or the detected one).</li><li><code>has_tool(name: str) -&gt; bool</code> (line 75)</li></ul>

@@ -2,7 +2,7 @@
 
 Generated inventory of test modules and test functions under
 `scubadive/tests/`. Run them with `python3 -m pytest scubadive/tests -q`.
-Total tests: **91**
+Total tests: **93**
 
 
 ## `scubadive/tests/test_cli_server.py` (9 tests)
@@ -76,7 +76,7 @@ Total tests: **91**
 - `test_cursor_speed_preset`
 - `test_confirmation_flow`
 
-## `scubadive/tests/test_models.py` (8 tests)
+## `scubadive/tests/test_models.py` (10 tests)
 
 - `test_echo_model_reply_and_queue`
 - `test_registry_providers`
@@ -86,6 +86,8 @@ Total tests: **91**
 - `test_openai_compatible_roundtrip`
 - `test_openai_compatible_image_message`
 - `test_openai_compatible_http_error`
+- `test_command_model_receives_newest_screenshot`
+- `test_command_model_without_screenshot_sends_null_path`
 
 ## `scubadive/tests/test_platforms.py` (7 tests)
 

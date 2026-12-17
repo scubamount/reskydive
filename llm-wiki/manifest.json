@@ -90,14 +90,14 @@
       "curated": false,
       "description": "Auto-generated user-facing error strings with source locations.",
       "path": "reference-errors.md",
-      "sha256": "e4416b8ac7b519ed26bfd624b687edf1d7b3fc0db63b061fd2f5cbfdd4cf43ef"
+      "sha256": "51e6f7e00275c73780ef275349cb0a43e65bf1c2507443bc75cdc31b5073129b"
     },
     {
       "bytes": 22506,
       "curated": false,
       "description": "Auto-generated module, class, and function index with docstrings.",
       "path": "reference-symbols.md",
-      "sha256": "4d9c123d89866f85dd2f870846ca34b03f8e30e7a24b7584588064e433c64e2a"
+      "sha256": "fcfa72ece2a5c74c18398ae17cd4da8cc45daf92083ccfe848386a527f0913e6"
     },
     {
       "bytes": 3535,
@@ -107,11 +107,11 @@
       "sha256": "40927391cbfeceed1d20f8ab4ef2497e30e4ab25aea8122913afe191a9dbed34"
     },
     {
-      "bytes": 3333,
+      "bytes": 3442,
       "curated": false,
       "description": "Auto-generated test inventory grouped by test module.",
       "path": "reference-tests.md",
-      "sha256": "b9dcca8ed8053797f1237c662f6b7a4d270fe2e1a36252d6ca7df547f0ba2ee3"
+      "sha256": "3d0dd66c60fa84b31264c2247f77bfbc0378f2593e729800f25997b5522bf46c"
     }
   ],
   "wiki": "scubadive LLM wiki"
