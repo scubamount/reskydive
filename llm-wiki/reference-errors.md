@@ -77,56 +77,53 @@ produce; tests assert many of them verbatim.
 - L598: `platter X1,Y1,X2,Y2 [tint COLOR] [radius N] [id NAME]; nonempty corners, radius is nonnegative.`
 - L604: `platter X1,Y1,X2,Y2 [tint COLOR] [radius N] [id NAME]; nonempty corners, radius is nonnegative.`
 - L608: `platter X1,Y1,X2,Y2 [tint COLOR] [radius N] [id NAME]; nonempty corners, radius is nonnegative.`
-- L637: `label X,Y ... : TEXT requires a coordinate pair.`
-- L651: `Invalid color {t!r}.`
-- L654: `Unknown label option {t!r}.`
-- L659: `polyline X1,Y1 X2,Y2 ... [COLOR] [stroke COLOR] [width N] [id NAME]; at least two different points.`
-- L667: `polyline X1,Y1 X2,Y2 ... [COLOR] [stroke COLOR] [width N] [id NAME]; at least two different points.`
-- L679: `Unknown drawing command.`
-- L683: `arc CX,CY,R,START,END [COLOR] [stroke COLOR] [width N] [id NAME].`
-- L688: `arc CX,CY,R,START,END [COLOR] [stroke COLOR] [width N] [id NAME].`
-- L694: `arc CX,CY,R,START,END [COLOR] [stroke COLOR] [width N] [id NAME].`
-- L698: `Coordinates and circle radius must be inside the picture.`
-- L714: `circle CX,CY,R [COLOR] [fill COLOR] [stroke COLOR] [width N] [id NAME].`
-- L719: `circle CX,CY,R [COLOR] [fill COLOR] [stroke COLOR] [width N] [id NAME].`
-- L725: `circle CX,CY,R [COLOR] [fill COLOR] [stroke COLOR] [width N] [id NAME].`
-- L729: `Coordinates and circle radius must be inside the picture.`
-- L765: `Invalid {name} coordinates.`
-- L767: `line X1,Y1,X2,Y2 [COLOR] [stroke COLOR] [width N] [id NAME]; different endpoints inside the picture.`
-- L771: `rect X1,Y1,X2,Y2 [COLOR] [fill COLOR] [stroke COLOR] [width N] [id NAME]; nonempty top-left to bottom-right inside the picture.`
-- L784: `Unknown drawing command.`
-- L798: `Unknown ink tool.`
-- L803: `Use text1 [COLOR] [SIZE] X,Y:TEXT. Only text1 accepts text.`
-- L808: `Start a label with X,Y:TEXT.`
-- L812: `Start a label with X,Y:TEXT.`
-- L816: `Start a label with X,Y:TEXT.`
-- L823: `Use @1 to @10000 on pens, bg or erase.`
-- L833: `Unexpected ink token {t!r}.`
-- L835: `Unexpected ink token {t!r}.`
-- L848: `Use @1 to @10000 on pens, bg or erase.`
-- L867: `Unknown ink command {t!r}.`
-- L870: `Use bg on [COLOR] or bg off for text backgrounds. Marker actions are move, down and up.`
-- L874: `Use bg move [@SPEED] X,Y. Set color and width with bg down.`
-- L880: `Use selection copy, selection cut or selection paste [X,Y].`
-- L884: `Unknown ink tool.`
-- L888: `Start with an absolute point.`
-- L892: `Unknown ink tool.`
-- L894: `Start with an absolute point.`
-- L905: `Expected a Scubadive app command.`
-- L931: `Use text TEXT.`
-- L959: `Use task activate|dismiss|finish TASK_ID.`
-- L968: `Unknown symbolic hotkey.`
-- L972: `Missing hotkey.`
-- L982: `Expected a Scubadive app command.`
-- L999: `Absolute mouse coordinates must be within the picture. Use + or - in move for relative offsets.`
-- L1005: `Absolute mouse coordinates must be within the picture. Use + or - in move for relative offsets.`
-- L1010: `Use confirm MILLISECONDS X,Y with absolute picture coordinates.`
-- L1016: `Coordinates and circle radius must be inside the picture. Width and size must be positive finite numbers. COLOR is a color name, #RRGGBB, or #RRGGBBAA.`
-- L1022: `Coordinates and circle radius must be inside the picture. Width and size must be positive finite numbers. COLOR is a color name, #RRGGBB, or #RRGGBBAA.`
-- L1028: `Coordinates and circle radius must be inside the picture. Width and size must be positive finite numbers. COLOR is a color name, #RRGGBB, or #RRGGBBAA.`
-- L1033: `Coordinates and circle radius must be inside the picture. Width and size must be positive finite numbers. COLOR is a color name, #RRGGBB, or #RRGGBBAA.`
-- L1039: `Coordinates and circle radius must be inside the picture.`
-- L1060: `input exceeds 8192-byte limit`
+- L628: `label X,Y ... : TEXT requires a coordinate pair.`
+- L642: `Invalid color {t!r}.`
+- L645: `Unknown label option {t!r}.`
+- L650: `polyline X1,Y1 X2,Y2 ... [COLOR] [stroke COLOR] [width N] [id NAME]; at least two different points.`
+- L658: `polyline X1,Y1 X2,Y2 ... [COLOR] [stroke COLOR] [width N] [id NAME]; at least two different points.`
+- L670: `Unknown drawing command.`
+- L674: `arc CX,CY,R,START,END [COLOR] [stroke COLOR] [width N] [id NAME].`
+- L679: `arc CX,CY,R,START,END [COLOR] [stroke COLOR] [width N] [id NAME].`
+- L685: `arc CX,CY,R,START,END [COLOR] [stroke COLOR] [width N] [id NAME].`
+- L689: `Coordinates and circle radius must be inside the picture.`
+- L705: `circle CX,CY,R [COLOR] [fill COLOR] [stroke COLOR] [width N] [id NAME].`
+- L710: `circle CX,CY,R [COLOR] [fill COLOR] [stroke COLOR] [width N] [id NAME].`
+- L716: `circle CX,CY,R [COLOR] [fill COLOR] [stroke COLOR] [width N] [id NAME].`
+- L720: `Coordinates and circle radius must be inside the picture.`
+- L756: `Invalid {name} coordinates.`
+- L758: `line X1,Y1,X2,Y2 [COLOR] [stroke COLOR] [width N] [id NAME]; different endpoints inside the picture.`
+- L762: `rect X1,Y1,X2,Y2 [COLOR] [fill COLOR] [stroke COLOR] [width N] [id NAME]; nonempty top-left to bottom-right inside the picture.`
+- L775: `Unknown drawing command.`
+- L789: `Unknown ink tool.`
+- L795: `Start a label with X,Y:TEXT.`
+- L799: `Start a label with X,Y:TEXT.`
+- L806: `Use @1 to @10000 on pens, bg or erase.`
+- L816: `Unexpected ink token {t!r}.`
+- L818: `Unexpected ink token {t!r}.`
+- L831: `Use @1 to @10000 on pens, bg or erase.`
+- L850: `Unknown ink command {t!r}.`
+- L853: `Use bg on [COLOR] or bg off for text backgrounds. Marker actions are move, down and up.`
+- L857: `Use bg move [@SPEED] X,Y. Set color and width with bg down.`
+- L863: `Use selection copy, selection cut or selection paste [X,Y].`
+- L867: `Unknown ink tool.`
+- L871: `Start with an absolute point.`
+- L875: `Unknown ink tool.`
+- L877: `Start with an absolute point.`
+- L888: `Expected a Scubadive app command.`
+- L938: `Use task activate|dismiss|finish TASK_ID.`
+- L947: `Unknown symbolic hotkey.`
+- L951: `Missing hotkey.`
+- L961: `Expected a Scubadive app command.`
+- L978: `Absolute mouse coordinates must be within the picture. Use + or - in move for relative offsets.`
+- L984: `Absolute mouse coordinates must be within the picture. Use + or - in move for relative offsets.`
+- L989: `Use confirm MILLISECONDS X,Y with absolute picture coordinates.`
+- L995: `Coordinates and circle radius must be inside the picture. Width and size must be positive finite numbers. COLOR is a color name, #RRGGBB, or #RRGGBBAA.`
+- L1001: `Coordinates and circle radius must be inside the picture. Width and size must be positive finite numbers. COLOR is a color name, #RRGGBB, or #RRGGBBAA.`
+- L1007: `Coordinates and circle radius must be inside the picture. Width and size must be positive finite numbers. COLOR is a color name, #RRGGBB, or #RRGGBBAA.`
+- L1012: `Coordinates and circle radius must be inside the picture. Width and size must be positive finite numbers. COLOR is a color name, #RRGGBB, or #RRGGBBAA.`
+- L1018: `Coordinates and circle radius must be inside the picture.`
+- L1039: `input exceeds 8192-byte limit`
 
 ## `scubadive.config`
 
@@ -151,27 +148,27 @@ produce; tests assert many of them verbatim.
 
 ## `scubadive.executor`
 
-- L134: `Skipped command without a current display picture.`
-- L143: `Unsupported Scubadive command {cmd.name}.`
-- L217: `Mouse move must end within a display.`
-- L218: `Absolute mouse coordinates must be within the picture. Use + or - in move for relative offsets.`
-- L272: `Mouse button is already held.`
-- L295: `Mouse button is already held.`
-- L302: `Mouse button is not held.`
-- L330: `{key} is unavailable in the current keyboard layout. Use text for literal text.`
-- L335: `{name} is already held. Use release before tapping it.`
+- L135: `Skipped command without a current display picture.`
+- L144: `Unsupported Scubadive command {cmd.name}.`
+- L223: `Mouse move must end within a display.`
+- L224: `Absolute mouse coordinates must be within the picture. Use + or - in move for relative offsets.`
+- L276: `Mouse button is already held.`
+- L299: `Mouse button is already held.`
+- L306: `Mouse button is not held.`
+- L334: `{key} is unavailable in the current keyboard layout. Use text for literal text.`
 - L339: `{name} is already held. Use release before tapping it.`
-- L343: `{key} is already held. Use release before tapping it.`
+- L343: `{name} is already held. Use release before tapping it.`
 - L347: `{key} is already held. Use release before tapping it.`
-- L364: `{key} is already held. Use release before tapping it.`
-- L369: `{name} is already held. Use release before tapping it.`
-- L403: `Use release before text when any keys or modifiers are held.`
-- L407: `Oversized text command.`
-- L411: `The remote keyboard layout is not available for text. Use text for literal characters.`
-- L419: `Symbolic hotkeys are disabled. Enable them in Scubadive Settings for the local Mac.`
-- L423: `Use release before a symbolic hotkey when keys or mouse buttons are held.`
-- L454: `The confirm command requires the local Mac.`
-- L456: `Use release before confirm.`
+- L351: `{key} is already held. Use release before tapping it.`
+- L371: `{key} is already held. Use release before tapping it.`
+- L376: `{name} is already held. Use release before tapping it.`
+- L410: `Use release before text when any keys or modifiers are held.`
+- L414: `Oversized text command.`
+- L418: `The remote keyboard layout is not available for text. Use text for literal characters.`
+- L426: `Symbolic hotkeys are disabled. Enable them in Scubadive Settings for the local Mac.`
+- L430: `Use release before a symbolic hotkey when keys or mouse buttons are held.`
+- L461: `The confirm command requires the local Mac.`
+- L463: `Use release before confirm.`
 
 ## `scubadive.geometry`
 
@@ -201,7 +198,7 @@ produce; tests assert many of them verbatim.
 
 ## `scubadive.platforms.linux`
 
-- L334: `key {key!r} is unavailable in the current keyboard layout. Use text for literal text.`
+- L378: `key {key!r} is unavailable in the current keyboard layout. Use text for literal text.`
 
 ## `scubadive.platforms.macos`
 
@@ -209,7 +206,7 @@ produce; tests assert many of them verbatim.
 
 ## `scubadive.platforms.wsl`
 
-- L200: `key {key!r} is unavailable in the current keyboard layout. Use text for literal text.`
+- L201: `key {key!r} is unavailable in the current keyboard layout. Use text for literal text.`
 
 ## `scubadive.protocol`
 
@@ -222,7 +219,7 @@ produce; tests assert many of them verbatim.
 
 ## `scubadive.session`
 
-- L143: `Scubadive session closed.`
+- L152: `Scubadive session closed.`
 
 ## `scubadive.store`
 

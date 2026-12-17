@@ -2,7 +2,7 @@
 
 Generated inventory of test modules and test functions under
 `scubadive/tests/`. Run them with `python3 -m pytest scubadive/tests -q`.
-Total tests: **91**
+Total tests: **105**
 
 
 ## `scubadive/tests/test_cli_server.py` (9 tests)
@@ -31,7 +31,7 @@ Total tests: **91**
 - `test_ink_errors`
 - `test_protocol_helpers_and_decoder`
 
-## `scubadive/tests/test_commands.py` (17 tests)
+## `scubadive/tests/test_commands.py` (19 tests)
 
 - `test_move_absolute_and_relative`
 - `test_move_invalid_speed`
@@ -50,8 +50,10 @@ Total tests: **91**
 - `test_parse_reply_stops_at_error`
 - `test_parse_commands_max_bytes`
 - `test_geometry_helpers`
+- `test_literal_text`
+- `test_literal_label_and_ink_text`
 
-## `scubadive/tests/test_executor.py` (22 tests)
+## `scubadive/tests/test_executor.py` (26 tests)
 
 - `test_move_and_relative_move`
 - `test_move_out_of_picture`
@@ -75,8 +77,12 @@ Total tests: **91**
 - `test_bare_sleep_is_noop`
 - `test_cursor_speed_preset`
 - `test_confirmation_flow`
+- `test_click_forwards_count_once`
+- `test_press_releases_modifiers_on_error`
+- `test_platform_error_releases_holds_and_skips_rest`
+- `test_press_releases_key_when_key_up_fails`
 
-## `scubadive/tests/test_models.py` (8 tests)
+## `scubadive/tests/test_models.py` (10 tests)
 
 - `test_echo_model_reply_and_queue`
 - `test_registry_providers`
@@ -86,8 +92,10 @@ Total tests: **91**
 - `test_openai_compatible_roundtrip`
 - `test_openai_compatible_image_message`
 - `test_openai_compatible_http_error`
+- `test_openai_timeout_excluded_from_body`
+- `test_command_model_without_python_on_path`
 
-## `scubadive/tests/test_platforms.py` (7 tests)
+## `scubadive/tests/test_platforms.py` (11 tests)
 
 - `test_get_platform_memory`
 - `test_detect_platform_override`
@@ -96,8 +104,12 @@ Total tests: **91**
 - `test_linux_platform_dry_run`
 - `test_wsl_platform_dry_run`
 - `test_windows_platform_dry_run`
+- `test_linux_and_wsl_key_codes`
+- `test_xdotool_keysyms`
+- `test_ydotool_mouse_argv`
+- `test_ydotool_hotkey_argv`
 
-## `scubadive/tests/test_store_session.py` (13 tests)
+## `scubadive/tests/test_store_session.py` (15 tests)
 
 - `test_task_store_lifecycle`
 - `test_task_store_notes_memory`
@@ -112,6 +124,8 @@ Total tests: **91**
 - `test_session_multi_step_and_hangup`
 - `test_session_system_prompt_includes_notes`
 - `test_config_from_dict_and_defaults`
+- `test_platform_system_prompt`
+- `test_model_messages_keep_latest_screenshot`
 
 ## `scubadive/tests/test_wiki.py` (4 tests)
 

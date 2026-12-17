@@ -140,7 +140,7 @@ class OpenAICompatibleModel(ChatModel):
         elif "temperature" in kwargs and kwargs["temperature"] is not None:
             body["temperature"] = kwargs["temperature"]
         for k, v in self.spec.extra.items():
-            if k in ("replies", "reply"):
+            if k in ("replies", "reply", "timeout"):
                 continue
             body.setdefault(k, v)
         data = json.dumps(body).encode("utf-8")

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import time
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -168,19 +169,24 @@ class DesktopExecutor:
             try:
                 results.append(self.execute(cmd, picture))
             except ExecutorError as exc:
-                self.release_all()
-                results.append(CommandResult(command=cmd, ok=False, error=str(exc)))
-                for rest in commands[i + 1 :]:
-                    results.append(
-                        CommandResult(
-                            command=rest,
-                            ok=False,
-                            error="The rest of the affected reply was skipped. "
-                            "All held keys, modifiers, and mouse buttons were released.",
-                            detail={"skipped": True},
-                        )
+                error = self.last_error = str(exc)
+            except Exception as exc:
+                error = self.last_error = str(exc)
+            else:
+                continue
+            self.release_all()
+            results.append(CommandResult(command=cmd, ok=False, error=error))
+            for rest in commands[i + 1 :]:
+                results.append(
+                    CommandResult(
+                        command=rest,
+                        ok=False,
+                        error="The rest of the affected reply was skipped. "
+                        "All held keys, modifiers, and mouse buttons were released.",
+                        detail={"skipped": True},
                     )
-                break
+                )
+            break
         return results
 
     # Pointer
@@ -247,8 +253,7 @@ class DesktopExecutor:
                 return {"confirmation": "pending", "deadline": conf.deadline}
             self.confirmation = None
             self.platform.move_to(conf.x, conf.y, 0.0)
-            for _ in range(max(1, cmd.count)):
-                self.platform.click(cmd.button, 1)
+            self.platform.click(cmd.button, max(1, cmd.count))
             return {"confirmation": "completed", "x": conf.x, "y": conf.y}
         if cmd.x is not None and cmd.y is not None:
             move = Command("move", x=cmd.x, y=cmd.y, relative=cmd.relative, raw=cmd.raw)
@@ -262,8 +267,7 @@ class DesktopExecutor:
                     "dismissed": [n.id for n in hit],
                     "message": "Dismissed annotation.",
                 }
-        for _ in range(max(1, cmd.count)):
-            self.platform.click(cmd.button, 1)
+        self.platform.click(cmd.button, max(1, cmd.count))
         return {"button": cmd.button, "count": cmd.count}
 
     def _exec_drag(self, cmd: Command, picture: Optional[Picture]) -> dict:
@@ -347,12 +351,15 @@ class DesktopExecutor:
             raise ExecutorError(
                 f"{key} is already held. Use release before tapping it."
             )
-        for name in mods:
-            self.platform.key_down(name)
-        self.platform.key_down(key)
-        self.platform.key_up(key)
-        for name in reversed(mods):
-            self.platform.key_up(name)
+        try:
+            with ExitStack() as releases:
+                for name in mods:
+                    self.platform.key_down(name)
+                    releases.callback(self.platform.key_up, name)
+                self.platform.key_down(key)
+                releases.callback(self.platform.key_up, key)
+        except Exception as exc:
+            raise ExecutorError(str(exc)) from exc
         return {"key": key, "modifiers": mods, "duration_ms": cmd.duration_ms}
 
     def _exec_hold(self, cmd: Command, picture: Optional[Picture]) -> dict:

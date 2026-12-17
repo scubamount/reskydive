@@ -8,7 +8,14 @@ from __future__ import annotations
 
 from typing import Optional
 
-COMMAND_LANGUAGE = """\
+_MAC_HOTKEYS = """\
+  hotkey KEY|SYMBOLIC            e.g. hotkey command+space or symbolic spotlight.
+  Symbolic hotkeys: spotlight, spotlight_window, mission_control, show_desktop,
+  space_left, space_right, next_input_source, previous_input_source, help.
+"""
+_MAC_CONFIRM = '  confirm MILLISECONDS X,Y       Review click (local Mac only); confirm cancel dismisses it.\n'
+
+_COMMAND_LANGUAGE = """\
 You control a desktop by replying with desktop commands, one command per line.
 Start each command on its own line. release takes no arguments and clears all holds.
 Earlier commands may already have taken effect. Use this picture to decide what to do next.
@@ -29,21 +36,17 @@ Mouse
   For remote drags, hold the mouse button, move through intermediate waypoints, then release.
 
 Keyboard
-  press KEY [MILLISECONDS]       KEY may be a combo like command+c or shift+tab.
+  press KEY [MILLISECONDS]       KEY may be a combo like {modifier}+c or shift+tab.
   hold KEY | hold left|right|middle
   release                        Takes no arguments and clears all holds.
   text TEXT                      Type literal text (released holds required).
-  hotkey KEY|SYMBOLIC            e.g. hotkey command+space or symbolic spotlight.
-  Symbolic hotkeys: spotlight, spotlight_window, mission_control, show_desktop,
-  space_left, space_right, next_input_source, previous_input_source, help.
-  Use release before text when any keys or modifiers are held.
+{hotkeys}  Use release before text when any keys or modifiers are held.
 
 Timing
   sleep                          No-op.
   sleepMILLISECONDS              Sleep N milliseconds.
   wait TIMESTAMP                 Wait until a monotonic reference timestamp (seconds).
-  confirm MILLISECONDS X,Y       Review click (local Mac only); confirm cancel dismisses it.
-
+{confirm}
 Screenshots (local only)
   screenshot | screenshotToClipboard
   screenshotRegion X1,Y1,X2,Y2 | screenshotRegionToClipboard X1,Y1,X2,Y2
@@ -76,8 +79,14 @@ Tasks / session
 """
 
 
+COMMAND_LANGUAGE = _COMMAND_LANGUAGE.format(
+    modifier="command", hotkeys=_MAC_HOTKEYS, confirm=_MAC_CONFIRM
+)
+
+
 def build_system_prompt(
     *,
+    platform_name: str = "macos",
     picture_width: Optional[float] = None,
     picture_height: Optional[float] = None,
     cursor_speed: str = "balanced",
@@ -85,11 +94,19 @@ def build_system_prompt(
     notes: Optional[dict[str, str]] = None,
     enabled_tools: Optional[list[str]] = None,
 ) -> str:
+    language = COMMAND_LANGUAGE
+    if platform_name in ("windows", "wsl", "linux"):
+        example = "alt+f2" if platform_name == "linux" else "ctrl+escape"
+        language = _COMMAND_LANGUAGE.format(
+            modifier="ctrl",
+            hotkeys=f"  hotkey KEY                     e.g. hotkey {example}.\n",
+            confirm="",
+        )
     lines = [
         "You are a desktop computer-use agent. You see the user's screen as a picture",
         "and reply with desktop commands. Use only commands listed here.",
         "",
-        COMMAND_LANGUAGE.strip(),
+        language.strip(),
     ]
     if picture_width and picture_height:
         lines += [

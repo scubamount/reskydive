@@ -66,11 +66,11 @@ Source: `scubadive/commands.py` (module docstring: The Scubadive desktop command
 
 - Line 110. 
 
-- `parse_command(line: str) -> Command` (line 901): Parse one command line (without validation against a picture).
-- `validate_command(cmd: Command, picture: Optional[Picture]) -> None` (line 985): Validate coordinate ranges and per-command constraints against a picture.
-- `parse_commands(text: str, picture: Optional[Picture]=None, max_bytes: Optional[int]=None, stop_on_error: bool=False) -> list[Command]` (line 1044): Parse a model reply into commands.
-- `parse_reply(text: str, picture: Optional[Picture]=None, max_bytes: int=8192) -> tuple[list[Command], Optional[str]]` (line 1074): Resilient reply parser.
-- `format_command(cmd: Command) -> str` (line 1101): Render a command back to its canonical line form.
+- `parse_command(line: str) -> Command` (line 884): Parse one command line (without validation against a picture).
+- `validate_command(cmd: Command, picture: Optional[Picture]) -> None` (line 964): Validate coordinate ranges and per-command constraints against a picture.
+- `parse_commands(text: str, picture: Optional[Picture]=None, max_bytes: Optional[int]=None, stop_on_error: bool=False) -> list[Command]` (line 1023): Parse a model reply into commands.
+- `parse_reply(text: str, picture: Optional[Picture]=None, max_bytes: int=8192) -> tuple[list[Command], Optional[str]]` (line 1053): Resilient reply parser.
+- `format_command(cmd: Command) -> str` (line 1080): Render a command back to its canonical line form.
 
 ## `scubadive.config`
 
@@ -144,27 +144,27 @@ Source: `scubadive/executor.py` (module docstring: Desktop-control executor.)
 
 ### `class ExecutorError`(Exception)
 
-- Line 28. A command could not be executed (holds are released on reply failure).
+- Line 29. A command could not be executed (holds are released on reply failure).
 
 ### `class CommandResult`
 
-- Line 33. 
-  - `to_wire(self) -> dict` (line 39)
+- Line 34. 
+  - `to_wire(self) -> dict` (line 40)
 
 ### `class Confirmation`
 
-- Line 53. 
+- Line 54. 
 
 ### `class DesktopExecutor`
 
-- Line 63. Executes commands against a Platform and tracks input state.
-  - `__init__(self, platform: Platform, drawings: Optional[DrawingStore]=None, *, clock: Callable[[], float]=time.monotonic, local_mac: Optional[bool]=None, symbolic_hotkeys_enabled: Optional[bool]=None, cursor_speed: str='balanced')` (line 66)
-  - `any_held(self) -> bool` (line 102)
-  - `release_all(self) -> None` (line 105)
-  - `execute(self, cmd: Command, picture: Optional[Picture]=None) -> CommandResult` (line 138): Execute one command. Raises ExecutorError on failure.
-  - `execute_reply(self, commands: list[Command], picture: Optional[Picture]=None) -> list[CommandResult]` (line 157): Execute a reply's commands in order.
+- Line 64. Executes commands against a Platform and tracks input state.
+  - `__init__(self, platform: Platform, drawings: Optional[DrawingStore]=None, *, clock: Callable[[], float]=time.monotonic, local_mac: Optional[bool]=None, symbolic_hotkeys_enabled: Optional[bool]=None, cursor_speed: str='balanced')` (line 67)
+  - `any_held(self) -> bool` (line 103)
+  - `release_all(self) -> None` (line 106)
+  - `execute(self, cmd: Command, picture: Optional[Picture]=None) -> CommandResult` (line 139): Execute one command. Raises ExecutorError on failure.
+  - `execute_reply(self, commands: list[Command], picture: Optional[Picture]=None) -> list[CommandResult]` (line 158): Execute a reply's commands in order.
 
-- `platform_picture(platform: Platform) -> Picture` (line 577)
+- `platform_picture(platform: Platform) -> Picture` (line 584)
 
 ## `scubadive.geometry`
 
@@ -319,23 +319,23 @@ Source: `scubadive/platforms/linux.py` (module docstring: Linux / Omarchy deskto
 
 ### `class LinuxPlatform`
 
-- Line 108. 
-  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 111)
-  - `displays(self) -> list[DisplayInfo]` (line 192)
-  - `picture(self, display_id: str='') -> Picture` (line 203)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 210)
-  - `pointer(self) -> PointerState` (line 256)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 275)
-  - `click(self, button: str='left', count: int=1) -> None` (line 283)
-  - `mouse_down(self, button: str='left') -> None` (line 297)
-  - `mouse_up(self, button: str='left') -> None` (line 305)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 313)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 338)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 347)
-  - `type_text(self, text: str) -> None` (line 356)
-  - `symbolic_hotkey(self, name: str) -> None` (line 363): Linux has no Carbon symbolic hotkeys; map the common ones.
-  - `set_clipboard(self, text: str) -> None` (line 379)
-  - `sleep_ms(self, ms: float) -> None` (line 400)
+- Line 155. 
+  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 158)
+  - `displays(self) -> list[DisplayInfo]` (line 239)
+  - `picture(self, display_id: str='') -> Picture` (line 250)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 257)
+  - `pointer(self) -> PointerState` (line 303)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 322)
+  - `click(self, button: str='left', count: int=1) -> None` (line 330)
+  - `mouse_down(self, button: str='left') -> None` (line 344)
+  - `mouse_up(self, button: str='left') -> None` (line 352)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 360)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 382)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 391)
+  - `type_text(self, text: str) -> None` (line 400)
+  - `symbolic_hotkey(self, name: str) -> None` (line 407): Linux has no Carbon symbolic hotkeys; map the common ones.
+  - `set_clipboard(self, text: str) -> None` (line 423)
+  - `sleep_ms(self, ms: float) -> None` (line 444)
 
 
 ## `scubadive.platforms.macos`
@@ -380,30 +380,30 @@ Source: `scubadive/platforms/wsl.py` (module docstring: WSL backend: drives Wind
 
 ### `class WSLPlatform`
 
-- Line 55. 
-  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 58)
-  - `displays(self) -> list[DisplayInfo]` (line 88)
-  - `picture(self, display_id: str='') -> Picture` (line 103)
-  - `screenshot(self, display_id: str='') -> Screenshot` (line 106)
-  - `pointer(self) -> PointerState` (line 129)
-  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 145)
-  - `click(self, button: str='left', count: int=1) -> None` (line 162)
-  - `mouse_down(self, button: str='left') -> None` (line 168)
-  - `mouse_up(self, button: str='left') -> None` (line 176)
-  - `scroll(self, dy: int, dx: int=0) -> None` (line 184)
-  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 209)
-  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 215)
-  - `type_text(self, text: str) -> None` (line 221)
-  - `symbolic_hotkey(self, name: str) -> None` (line 227)
-  - `set_clipboard(self, text: str) -> None` (line 230)
-  - `sleep_ms(self, ms: float) -> None` (line 235)
+- Line 56. 
+  - `__init__(self, *, dry_run: bool=False, **_: Any)` (line 59)
+  - `displays(self) -> list[DisplayInfo]` (line 89)
+  - `picture(self, display_id: str='') -> Picture` (line 104)
+  - `screenshot(self, display_id: str='') -> Screenshot` (line 107)
+  - `pointer(self) -> PointerState` (line 130)
+  - `move_to(self, x: float, y: float, duration_ms: float=0.0) -> None` (line 146)
+  - `click(self, button: str='left', count: int=1) -> None` (line 163)
+  - `mouse_down(self, button: str='left') -> None` (line 169)
+  - `mouse_up(self, button: str='left') -> None` (line 177)
+  - `scroll(self, dy: int, dx: int=0) -> None` (line 185)
+  - `key_down(self, key: str, modifiers: list[str] | None=None) -> None` (line 210)
+  - `key_up(self, key: str, modifiers: list[str] | None=None) -> None` (line 216)
+  - `type_text(self, text: str) -> None` (line 222)
+  - `symbolic_hotkey(self, name: str) -> None` (line 228)
+  - `set_clipboard(self, text: str) -> None` (line 231)
+  - `sleep_ms(self, ms: float) -> None` (line 236)
 
 
 ## `scubadive.prompts`
 
 Source: `scubadive/prompts.py` (module docstring: System prompt for the model: the Scubadive desktop command language contract.)
 
-- `build_system_prompt(*, picture_width: Optional[float]=None, picture_height: Optional[float]=None, cursor_speed: str='balanced', extra: str='', notes: Optional[dict[str, str]]=None, enabled_tools: Optional[list[str]]=None) -> str` (line 79)
+- `build_system_prompt(*, platform_name: str='macos', picture_width: Optional[float]=None, picture_height: Optional[float]=None, cursor_speed: str='balanced', extra: str='', notes: Optional[dict[str, str]]=None, enabled_tools: Optional[list[str]]=None) -> str` (line 87)
 
 ## `scubadive.protocol`
 
@@ -468,8 +468,8 @@ Source: `scubadive/session.py` (module docstring: The Scubadive session loop: mo
   - `__init__(self, model: ChatModel | ModelSpec | str | None=None, *, config: Optional[Config]=None, platform: Any=None, executor: Optional[DesktopExecutor]=None, store: Optional[TaskStore]=None, registry: Optional[ModelRegistry]=None, on_event: Optional[Callable[[SessionEvent], None]]=None, platform_name: Optional[str]=None, system_prompt_extra: str='')` (line 45)
   - `picture(self) -> Picture` (line 105)
   - `system_prompt(self) -> str` (line 111)
-  - `send(self, text: str, image: Optional[str]=None, *, max_steps: int=1) -> list[CommandResult]` (line 134): Submit user text, get a model reply, execute it, return results.
-  - `list_canvases(self) -> list[dict[str, Any]]` (line 231)
+  - `send(self, text: str, image: Optional[str]=None, *, max_steps: int=1) -> list[CommandResult]` (line 143): Submit user text, get a model reply, execute it, return results.
+  - `list_canvases(self) -> list[dict[str, Any]]` (line 240)
 
 
 ## `scubadive.store`

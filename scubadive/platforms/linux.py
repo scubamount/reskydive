@@ -25,17 +25,26 @@ KEY_CODES_YDOTOOL = {
     "f": 33,
     "h": 35,
     "g": 34,
+    "j": 36,
+    "k": 37,
+    "l": 38,
     "z": 44,
     "x": 45,
     "c": 46,
     "v": 47,
     "b": 48,
+    "n": 49,
+    "m": 50,
     "q": 16,
     "w": 17,
     "e": 18,
     "r": 19,
     "y": 21,
     "t": 20,
+    "u": 22,
+    "i": 23,
+    "o": 24,
+    "p": 25,
     "1": 2,
     "2": 3,
     "3": 4,
@@ -63,18 +72,35 @@ KEY_CODES_YDOTOOL = {
     "backslash": 43,
     "comma": 51,
     "period": 52,
+    "dot": 52,
     "slash": 53,
     "option": 56,
+    "alt": 56,
+    "left_alt": 56,
+    "right_alt": 100,
+    "altgr": 100,
+    "right_ctrl": 97,
+    "capslock": 58,
     "command": 125,
+    "cmd": 125,
+    "super": 125,
+    "meta": 125,
+    "win": 125,
+    "windows": 125,
     "space": 57,
     "escape": 1,
+    "esc": 1,
     "up": 103,
     "down": 108,
     "left": 105,
     "right": 106,
     "home": 102,
+    "end": 107,
+    "insert": 110,
     "pageup": 104,
+    "page_up": 104,
     "pagedown": 109,
+    "page_down": 109,
     "delete": 111,
     "left_option": 56,
     "left_shift": 42,
@@ -93,6 +119,27 @@ KEY_CODES_YDOTOOL = {
     "f12": 88,
 }
 MODIFIER_CODES = {"shift": 42, "ctrl": 29, "control": 29, "option": 56, "command": 125}
+
+
+KEY_NAMES_XDOTOOL = {
+    "enter": "Return", "return": "Return", "tab": "Tab", "backspace": "BackSpace",
+    "escape": "Escape", "esc": "Escape", "delete": "Delete", "insert": "Insert",
+    "home": "Home", "end": "End", "pageup": "Page_Up", "page_up": "Page_Up",
+    "pagedown": "Page_Down", "page_down": "Page_Down",
+    "up": "Up", "down": "Down", "left": "Left", "right": "Right",
+    "left_alt": "Alt_L", "left_option": "Alt_L", "option": "alt",
+    "right_alt": "Alt_R", "altgr": "Alt_R", "control": "ctrl",
+    "right_ctrl": "Control_R", "left_shift": "Shift_L", "right_shift": "Shift_R",
+    "command": "super", "cmd": "super", "win": "super", "windows": "super",
+    "meta": "super", "capslock": "Caps_Lock", "dot": "period",
+    "left_bracket": "bracketleft", "right_bracket": "bracketright",
+    **{f"f{i}": f"F{i}" for i in range(1, 13)},
+}
+
+
+def _keysym(key: str) -> str:
+    low = key.lower()
+    return KEY_NAMES_XDOTOOL.get(low, low)
 
 
 def _run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
@@ -285,7 +332,7 @@ class LinuxPlatform:
         code = {"left": "0xC0", "right": "0xC1", "middle": "0xC2"}[button]
         for _ in range(count):
             if self._has_ydotool:
-                self._ydo("click", "--", code)
+                self._ydo("click", code)
             else:
                 self._xdo(
                     "click",
@@ -298,7 +345,7 @@ class LinuxPlatform:
         self._events.append(("mouse_down", button))
         code = {"left": "0x40", "right": "0x41", "middle": "0x42"}[button]
         if self._has_ydotool:
-            self._ydo("mousedown", code)
+            self._ydo("click", code)
         else:
             self._xdo("mousedown", {"left": "1", "right": "3", "middle": "2"}[button])
 
@@ -306,17 +353,14 @@ class LinuxPlatform:
         self._events.append(("mouse_up", button))
         code = {"left": "0x80", "right": "0x81", "middle": "0x82"}[button]
         if self._has_ydotool:
-            self._ydo("mouseup", code)
+            self._ydo("click", code)
         else:
             self._xdo("mouseup", {"left": "1", "right": "3", "middle": "2"}[button])
 
     def scroll(self, dy: int, dx: int = 0) -> None:
         self._events.append(("scroll", dy, dx))
         if self._has_ydotool:
-            if dy:
-                self._ydo("mousemove_relative", "--y", str(-dy))
-            if dx:
-                self._ydo("mousemove_relative", "--x", str(dx))
+            self._ydo("mousemove", "--wheel", "-x", str(dx), "-y", str(dy))
         else:
             if dy:
                 self._xdo(
@@ -341,17 +385,17 @@ class LinuxPlatform:
             self._ydo("key", f"{self._code(key)}:1")
         else:
             for m in modifiers or []:
-                self._xdo("keydown", m)
-            self._xdo("keydown", key.lower())
+                self._xdo("keydown", _keysym(m))
+            self._xdo("keydown", _keysym(key))
 
     def key_up(self, key: str, modifiers: list[str] | None = None) -> None:
         self._events.append(("key_up", key, tuple(modifiers or [])))
         if self._has_ydotool:
             self._ydo("key", f"{self._code(key)}:0")
         else:
-            self._xdo("keyup", key.lower())
+            self._xdo("keyup", _keysym(key))
             for m in reversed(modifiers or []):
-                self._xdo("keyup", m)
+                self._xdo("keyup", _keysym(m))
 
     def type_text(self, text: str) -> None:
         self._events.append(("type_text", text))
@@ -374,7 +418,7 @@ class LinuxPlatform:
         elif name in combos and self._has_ydotool:
             events = [f"{self._code(k)}:1" for k in combos[name]]
             events += [f"{self._code(k)}:0" for k in reversed(combos[name])]
-            self._ydo("key", "--", " ".join(events))
+            self._ydo("key", *events)
 
     def set_clipboard(self, text: str) -> None:
         self._events.append(("clipboard", text))

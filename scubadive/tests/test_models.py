@@ -1,4 +1,5 @@
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -45,7 +46,7 @@ def test_command_model_pipes_json():
         id="c",
         provider="command",
         command=[
-            "python3",
+            sys.executable,
             "-c",
             "import sys,json; d=json.load(sys.stdin); print(d['messages'][-1]['content'])",
         ],
@@ -59,7 +60,7 @@ def test_command_model_failure():
     spec = ModelSpec(
         id="c",
         provider="command",
-        command=["python3", "-c", "import sys; sys.stderr.write('boom'); sys.exit(2)"],
+        command=[sys.executable, "-c", "import sys; sys.stderr.write('boom'); sys.exit(2)"],
     )
     with pytest.raises(ModelError, match="exited 2"):
         CommandModel(spec).complete([ChatMessage(role="user", content="x")])
@@ -151,3 +152,24 @@ def test_openai_compatible_http_error(server):
     )
     with pytest.raises(ModelError, match="HTTP 500"):
         OpenAICompatibleModel(spec).complete([ChatMessage(role="user", content="x")])
+
+
+def test_openai_timeout_excluded_from_body(server):
+    spec = ModelSpec(
+        id="m", provider="openai-compatible", model="test", base_url=server,
+        extra={"timeout": 5, "seed": 42},
+    )
+    OpenAICompatibleModel(spec).complete([])
+    body = _Handler.received[-1][2]
+    assert "timeout" not in body
+    assert body["seed"] == 42
+
+
+def test_command_model_without_python_on_path(monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    spec = ModelSpec(
+        id="c",
+        provider="command",
+        command=[sys.executable, "-c", "import sys; print(sys.executable)"],
+    )
+    assert CommandModel(spec).complete([]).strip() == sys.executable

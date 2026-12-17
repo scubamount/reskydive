@@ -3,7 +3,8 @@ import pytest
 from scubadive.config import Config, ModelSpec
 from scubadive.geometry import Picture
 from scubadive.models import ChatMessage
-from scubadive.platforms.base import MemoryPlatform
+from scubadive.platforms.base import MemoryPlatform, Screenshot
+from scubadive.prompts import build_system_prompt
 from scubadive.protocol import WireEvent, ProtocolError, computer_commands, event
 from scubadive.session import Session
 from scubadive.store import TaskStore, TaskStoreError
@@ -204,3 +205,38 @@ def test_config_from_dict_and_defaults():
     assert echo.provider == "echo"
     with pytest.raises(KeyError):
         Config.default().model("missing")
+
+
+@pytest.mark.parametrize("name", ["memory", "macos", "windows", "wsl", "linux"])
+def test_platform_system_prompt(name):
+    platform = MemoryPlatform()
+    platform.capabilities.name = name
+    session = Session(ScriptedModel([]), platform=platform)
+    prompt = session.system_prompt()
+    if name in ("memory", "macos"):
+        assert prompt == build_system_prompt(
+            picture_width=platform.width, picture_height=platform.height
+        )
+        assert "command+c" in prompt and "symbolic spotlight" in prompt
+        assert "local Mac only" in prompt
+    else:
+        example = "alt+f2" if name == "linux" else "ctrl+escape"
+        assert "ctrl+c" in prompt and f"hotkey {example}" in prompt
+        assert "command+" not in prompt and "spotlight" not in prompt
+        assert "local Mac only" not in prompt
+
+
+def test_model_messages_keep_latest_screenshot(monkeypatch):
+    platform = MemoryPlatform()
+    frames = iter([b"first", b"last"])
+    monkeypatch.setattr(
+        platform, "screenshot", lambda: Screenshot(platform.picture(), next(frames))
+    )
+    model = ScriptedModel(["click", "click", "hangup"])
+    session = Session(model, platform=platform)
+    session.send("go", max_steps=3)
+    session.history.append(ChatMessage(role="user", content="continue"))
+    for messages in (model.calls[-1], session._messages_for_model()):
+        assert [m.image for m in messages if m.image] == ["bGFzdA=="]
+        assert messages[3].content == session.history[2].content
+    assert [m.image for m in session.history if m.image] == ["Zmlyc3Q=", "bGFzdA=="]

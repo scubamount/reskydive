@@ -229,7 +229,62 @@ def test_confirmation_flow():
     res = ex.execute(parse_command("click"), PIC)
     assert res.detail["confirmation"] == "pending"
     now[0] += 1.0
-    res = ex.execute(parse_command("click"), PIC)
+    res = ex.execute(parse_command("click double"), PIC)
+    assert [e[:3] for e in platform.events if e[0] == "click"] == [("click", "left", 2)]
     assert res.detail["confirmation"] == "completed"
     assert (50, 60) == (res.detail["x"], res.detail["y"])
     assert ex.confirmation is None
+
+
+@pytest.mark.parametrize("kind,count", [("double", 2), ("triple", 3)])
+def test_click_forwards_count_once(env, kind, count):
+    platform, ex = env
+    ex.execute(parse_command(f"click {kind}"), PIC)
+    assert [e[:3] for e in platform.events] == [("click", "left", count)]
+
+
+def test_press_releases_modifiers_on_error():
+    class BrokenKeyboard(MemoryPlatform):
+        def key_down(self, key, modifiers=None):
+            if key == "nosuchkey":
+                raise ValueError("unknown key")
+            super().key_down(key, modifiers)
+
+    platform = BrokenKeyboard()
+    ex = DesktopExecutor(platform)
+    cmd = parse_command("press ctrl+nosuchkey")
+    (result,) = ex.execute_reply([cmd], PIC)
+    assert not result.ok and result.error == "unknown key"
+    assert platform.events == [("key_down", "ctrl", ()), ("key_up", "ctrl", ())]
+    with pytest.raises(ExecutorError, match="unknown key"):
+        ex.execute(cmd, PIC)
+
+
+def test_platform_error_releases_holds_and_skips_rest(env, monkeypatch):
+    platform, ex = env
+
+    def fail(dy, dx):
+        raise OSError("device lost")
+
+    monkeypatch.setattr(platform, "scroll", fail)
+    commands = [parse_command(s) for s in ("down left", "scroll 1", "click")]
+    held, failed, skipped = ex.execute_reply(commands, PIC)
+    assert held.ok and not failed.ok and failed.error == "device lost"
+    assert skipped.detail["skipped"] and not ex.any_held
+    assert platform.events[-1][:2] == ("mouse_up", "left")
+
+
+def test_press_releases_key_when_key_up_fails():
+    class FlakyUp(MemoryPlatform):
+        def key_up(self, key, modifiers=None):
+            super().key_up(key, modifiers)
+            if key == "a":
+                raise OSError("device lost")
+
+    platform = FlakyUp()
+    results = DesktopExecutor(platform).execute_reply(
+        [parse_command("press ctrl+a")], Picture(100, 100)
+    )
+    assert not results[0].ok
+    ups = [e for e in platform.events if e[0] == "key_up"]
+    assert [e[1] for e in ups] == ["a", "ctrl"]

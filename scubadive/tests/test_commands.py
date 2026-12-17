@@ -212,3 +212,17 @@ def test_geometry_helpers():
         parse_color("notacolor")
     assert parse_coord_pair("+5,-3") == ("rel", 5.0, -3.0)
     assert parse_speed("fast") == 3000.0
+
+
+@pytest.mark.parametrize("name", ["text", "type"])
+@pytest.mark.parametrize("value", ["it's done", 'say "hi"', r"one  two\three"])
+def test_literal_text(name, value):
+    cmd = parse_command(f"{name} {value}")
+    assert cmd.name == "text" and cmd.text == value
+
+
+def test_literal_label_and_ink_text():
+    value = """it's  "done": now"""
+    label = parse_command(f'label 1,2 font "Some Font" : {value}')
+    ink = parse_command(f"text1 red 16 1,2:{value}")
+    assert label.label_text == ink.ink_text == value

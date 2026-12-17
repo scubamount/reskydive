@@ -372,15 +372,15 @@ def _parse_up(toks: list[str], raw: str) -> Command:
     return cmd
 
 
-def _parse_text(toks: list[str], raw: str, name: str = "text") -> Command:
+def _parse_text(name: str, raw: str) -> Command:
     # text is the raw remainder after the command word (quotes are stripped if
     # the whole argument is quoted).
-    rest = raw[len(toks[0]) :].lstrip()
+    rest = raw[len(name) :].lstrip()
     if len(rest) >= 2 and rest[0] == rest[-1] and rest[0] in "\"'":
         rest = rest[1:-1]
     if not rest:
         raise CommandError(f"Use {name} TEXT.")
-    return Command(name, raw=raw, text=rest)
+    return Command("text", raw=raw, text=rest)
 
 
 _SLEEP_GLUED = re.compile(r"^sleep(\d+(?:\.\d+)?)$", re.IGNORECASE)
@@ -614,31 +614,22 @@ def _parse_drawing(toks: list[str], raw: str) -> Command:
     if name == "label":
         # Whole-line form: label X,Y [COLOR] [style STYLE | size N] [font "NAME"]
         # [emphasized] [id NAME] : TEXT
-        if ":" not in raw:
+        _, separator, text = raw.partition(":")
+        if not separator or len(toks) < 2:
             raise CommandError(
                 'label X,Y [COLOR] [style STYLE | size N] [font "NAME"] [emphasized] [id NAME] : TEXT. STYLE is '
                 + ", ".join(TEXT_STYLES)
                 + "."
             )
-        head, _, text = raw.partition(":")
-        # The first colon separates the label head from its text.
-        text = text.lstrip()
-        cmd.label_text = text
-        head_toks = _tokens(head)
-        if len(head_toks) < 2 or head_toks[0].lower() != "label":
-            raise CommandError(
-                'label X,Y [COLOR] [style STYLE | size N] [font "NAME"] [emphasized] [id NAME] : TEXT. STYLE is '
-                + ", ".join(TEXT_STYLES)
-                + "."
-            )
+        cmd.label_text = text.lstrip()
         try:
-            x, y = _parse_size_pair(head_toks[1], "label coordinates")
+            x, y = _parse_size_pair(toks[1], "label coordinates")
         except CommandError as exc:
             raise CommandError(
                 "label X,Y ... : TEXT requires a coordinate pair."
             ) from exc
         cmd.x, cmd.y = x, y
-        tail = head_toks[2:]
+        tail = toks[2:]
         i = 0
         while i < len(tail):
             t = tail[i]
@@ -799,24 +790,16 @@ def _parse_ink(toks: list[str], raw: str) -> Command:
     i = 0
     if tool == "text1":
         # text1 [COLOR] [SIZE] X,Y:TEXT
-        if len(rest) < 1:
-            raise CommandError(
-                "Use text1 [COLOR] [SIZE] X,Y:TEXT. Only text1 accepts text."
-            )
-        text_tok = " ".join(rest)
-        if ":" not in text_tok:
-            raise CommandError("Start a label with X,Y:TEXT.")
-        coord_part, _, label = text_tok.partition(":")
-        ctoks = coord_part.split()
-        if len(ctoks) == 0:
+        _, separator, label = raw.partition(":")
+        if not separator or not rest:
             raise CommandError("Start a label with X,Y:TEXT.")
         try:
-            x, y = _parse_size_pair(ctoks[-1], "ink coordinates")
+            x, y = _parse_size_pair(rest[-1], "ink coordinates")
         except CommandError as exc:
             raise CommandError("Start a label with X,Y:TEXT.") from exc
         cmd.ink_points = [(x, y)]
         cmd.ink_text = label
-        for t in ctoks[:-1]:
+        for t in rest[:-1]:
             if t.startswith("@"):
                 m = _AT_SIZE.match(t)
                 if not m:
@@ -903,10 +886,15 @@ def parse_command(line: str) -> Command:
     stripped = line.strip()
     if not stripped:
         raise CommandError("Expected a Scubadive app command.")
+    word = stripped.split(None, 1)[0]
+    low = word.lower()
+    if low in ("text", "type"):
+        return _parse_text(low, stripped)
+    # Only the options before the colon use shell quoting.
+    head = stripped.partition(":")[0] if low in ("label", "text1") else stripped
+    toks = _tokens(head)
     if _INK_RE.match(stripped):
-        toks = _tokens(stripped)
         return _parse_ink(toks, stripped)
-    toks = _tokens(stripped)
     word = toks[0]
     low = word.lower()
     if low == "move":
@@ -925,15 +913,6 @@ def parse_command(line: str) -> Command:
         return _parse_down(toks, stripped)
     if low == "up":
         return _parse_up(toks, stripped)
-    if low == "text":
-        cmd = _parse_text(toks, stripped)
-        if not cmd.text:
-            raise CommandError("Use text TEXT.")
-        return cmd
-    if low == "type":
-        cmd = _parse_text(toks, stripped, "type")
-        cmd.name = "text"
-        return cmd
     if low == "sleep" or _SLEEP_GLUED.match(word):
         return _parse_sleep(toks, stripped)
     if low == "sleepmilliseconds":

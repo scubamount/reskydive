@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import base64
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional
 
 from .commands import Command, parse_reply
@@ -117,6 +117,7 @@ class Session:
                 if contents:
                     notes[note["path"]] = contents
             self._system_prompt = build_system_prompt(
+                platform_name=self.platform.capabilities.name,
                 picture_width=pic.width,
                 picture_height=pic.height,
                 extra=self.system_prompt_extra,
@@ -127,7 +128,15 @@ class Session:
     def _messages_for_model(self) -> list[ChatMessage]:
         msgs = [ChatMessage(role="system", content=self.system_prompt())]
         keep = max(1, self.config.history_turns) * 2
-        msgs.extend(self.history[-keep:])
+        window = self.history[-keep:]
+        seen_image = False
+        for i in reversed(range(len(window))):
+            msg = window[i]
+            if msg.role == "user" and msg.image:
+                if seen_image:
+                    window[i] = replace(msg, image=None)
+                seen_image = True
+        msgs.extend(window)
         return msgs
 
     # Main loop
