@@ -700,7 +700,7 @@ def page_shell(
     root = "../" if "/" in out_rel else ""
     page_url = SITE_URL if out_rel == "index.html" else SITE_URL + out_rel
     nav = f"""
-<header class="site-header">
+<header class="site-header" id="top">
   <div class="container">
     <a class="wordmark" href="{root}index.html" aria-label="Scubadive home">{FAVICON_SVG}<span>Scubadive</span></a>
     <nav class="primary-nav" aria-label="Primary">
@@ -723,6 +723,7 @@ def page_shell(
       <a href="{root}docs/protocol.html">Protocol</a>
       <a href="{root}findings.html">Findings</a>
       <a href="{root}index.html#wiki">Wiki</a>
+      <a class="ascend" href="#top">Ascend to the surface ↑</a>
     </nav>
   </div>
 </footer>"""
@@ -830,7 +831,7 @@ def build_walkthrough(trace: dict[str, Any]) -> str:
     for i, (view, title, text) in enumerate(WALKTHROUGH, 1):
         x, y = steps[view]["pointer"]
         beats.append(f"""<article class="story-beat" data-view="{view}" data-x="{x}" data-y="{y}">
-          <div>
+          <div>{depth_tag(5, "Safety stop / Watch one export") if i == 1 else ""}
             <span class="folio">PDF export &nbsp; / &nbsp; {i:02d} of {len(WALKTHROUGH):02d}</span>
             <h3>{html.escape(title)}</h3>
             <p>{html.escape(text)}</p>{'<span class="scroll-hint">↓ &nbsp; Scroll to follow the export</span>' if i == 1 else ""}
@@ -877,7 +878,7 @@ def build_index(
     )
     hero = f"""
 <main id="main">
-<div class="depth-gauge" aria-hidden="true"><output>00 m</output><div class="scale"></div><div class="marker"></div><span>DEPTH</span></div>
+<div class="depth-gauge" aria-hidden="true"><output>00 m</output><div class="scale"></div><div class="marker"></div><span class="gauge-ata">1.0 ata</span><span class="gauge-alert">Ascend slowly</span></div>
 <section class="hero" data-depth="0">
   <div class="container hero-grid">
     <div class="hero-copy">

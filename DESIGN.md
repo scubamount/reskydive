@@ -10,7 +10,7 @@ Documents folder is part of the example. No model runs in the browser.
 
 Reading this as: open-source systems project page for engineers and
 design-minded developers, told as a single descent from the surface to the
-sea floor, dial ENERGY 3 / RHYTHM 3 / MOTION 2.
+sea floor, dial ENERGY 4 / RHYTHM 3 / MOTION 3.
 
 ## Identity and personality
 
@@ -18,26 +18,33 @@ sea floor, dial ENERGY 3 / RHYTHM 3 / MOTION 2.
   terminal costume.
 - **Audience:** engineers who want to read the contract and run it locally.
 - **One idea per screen:** the hero pairs one oversized title with a working
-  dive-computer bench. Each later section is one depth zone, and the page gets
-  darker as the reader goes down.
+  dive-computer bench. Each later section is one depth zone in a single water
+  column. The page goes from sunlit shallows to dark water at the
+  thermocline and ends on the sea floor.
 
-## Palette (2 core + 1 accent + 1 signal, neutrals excluded)
+## Palette (water column + 1 accent + 1 signal)
 
-- **Water (light):** seven zones from `#F1F6F4` at the surface through
-  `#CADEDD` at 25 m, then `#0E2A35`, `#0A1F28` and the `#06151C` floor.
-  Text is abyss navy `#0A1B23`.
-- **Water (dark):** the same descent at night, from `#0F2D39` to `#040D12`.
-  Text is foam `#E4F0EE`.
-- **Marker-buoy orange accent:** `#A9370A` on light water, `#FF6A2B` on dark.
-  It appears only on the title's period, the selected bench scenario, the
-  cursor annotations, link hover and focus, and the gauge marker. Chosen
-  from the orange of a surface marker buoy.
-- **Teal signal:** `#0A5A62` on light water, `#5ED6C8` on dark. Readouts only:
-  depth values, step counters, command syntax and measured figures.
-- **Bezel:** the bench and code slabs are always dark (`#0A1B23`), in both
-  themes, like an instrument held up to the light.
-- Text pairs meet WCAG AA on every zone they sit on, including accent text on
-  the 25 m zone.
+- **Water column (light):** nine stops. The shallows run from the sunlit
+  surface `#EAF8F5` through `#CBECE9` to `#B0DFDD`. The thermocline at the
+  top of Get started drops to `#155E6D`, then the water darkens through
+  `#124F60`, `#0F4153`, `#0C3445` and `#09283A` to `#071D2A`. The floor is
+  `#04131C`. Each section is a gradient from its zone's top stop to its
+  bottom stop, so there are no bands.
+- **Water column (dark):** a night dive, from a moonlit `#0E3140` to
+  `#050E14` and a `#03090D` floor.
+- **Text:** abyss navy `#082029` (muted `#23444D`) in the shallows, foam
+  `#F2FAF9` (muted `#CFE7E6`) below the thermocline.
+- **Accent that loses its red:** red is the first colour water absorbs. The
+  accent is marker-buoy orange `#983007` in the shallows (`#FF6A2B` at
+  night), amber `#FFD3A3` below the thermocline, and the blue-green of
+  bioluminescence `#A8F6EA` in the logbook and on the sea floor.
+- **Signal:** `#0A5A62` in the shallows, `#A8F6EA` in dark water. Readouts
+  only: depth values, step counters, command syntax and measured figures.
+- **Bezel:** the bench and code slabs are always dark (`#0A1B23`) with the
+  orange accent, at every depth, like an instrument held up to the light.
+- Text pairs meet WCAG AA on the stops they sit on. The lowest pairs are
+  orange `#983007` on `#B0DFDD` (5.2:1) and amber `#FFD3A3` on `#155E6D`
+  (5.3:1).
 
 ## Typography
 
@@ -49,29 +56,41 @@ sea floor, dial ENERGY 3 / RHYTHM 3 / MOTION 2.
 ## Composition and motif
 
 - **Identity motif:** depth. Every home section carries a depth tag (`00 m`
-  to `40 m`) and a `data-depth` attribute. On wide screens a fixed gauge on
-  the right reads the depth of the section at the middle of the viewport.
-  The waterline under the hero marks the surface.
-- **Hero:** title and actions on the left, the bench on the right. The bench
-  is a dark bezel with segmented scenario tabs and a teal readout strip.
-- **Walkthrough (05 m):** keep the simulated editor in view while four beats
-  follow File, PDF, Save and Documents. Sonar rings drift behind the editor,
-  not behind the text. The same four frames drive the HyperFrames export.
-- **Get started (10 m):** a left rail of steps and dark code slabs with copy
-  buttons.
+  to `40 m`) and a `data-depth` attribute. The tag's sonar dot pings once
+  when its section comes into view.
+- **Dive computer:** on wide screens a fixed gauge on the right reads the
+  depth at the middle of the viewport, with pressure in atmospheres
+  (`1 + depth / 10`). Scroll up fast and it flashes “Ascend slowly”. On
+  narrower screens it is a 4 px depth bar along the right edge.
+- **Hero (surface):** title and actions on the left, the bench on the right.
+  Light rays sway down from the surface. The waterline under the hero
+  swells.
+- **Walkthrough (05 m, safety stop):** keep the simulated editor in view
+  while four beats follow File, PDF, Save and Documents. Sonar rings drift
+  behind the editor, not behind the text. The same four frames drive the
+  HyperFrames export.
+- **Get started (10 m):** the thermocline. A left rail of steps and dark
+  code slabs with copy buttons.
 - **Command language (18 m):** a grid of limit readouts beside a tabbed
   command reference.
 - **Inside (25 m):** the request loop drawn as a dashed dive profile, then the
-  module table with a bar for each module's line count.
-- **Evidence (32 m):** the first dark zone in light mode. Identity ledger on
-  the left, measured figures as readout cards on the right.
-- **Logbook (40 m):** the wiki index grouped by guides, topics and references.
-- **Footer:** the sea floor, one row.
+  module table with a bar for each module's line count. Marine snow starts
+  here.
+- **Evidence (32 m):** identity ledger on the left, measured figures as
+  readout cards on the right. Denser marine snow.
+- **Logbook (40 m):** the wiki index grouped by guides, topics and references,
+  with a faint bioluminescent glow.
+- **Footer (sea floor):** a ridge of sand and rock rises into the logbook.
+  “Ascend to the surface” returns to the top, which sets off the gauge's
+  ascent warning.
+- **Bubbles:** a few bubbles rise through each zone, fewer as the water gets
+  deeper. The script adds them, so no-JavaScript and reduced-motion visitors
+  get none.
 
 ## Dials and motion reasons
 
-- **ENERGY 3:** oversized title, dark bench and the descent carry the page.
-  Accent stays rare.
+- **ENERGY 4:** oversized title, dark bench and a full descent from light to
+  dark water carry the page. Accent stays rare.
 - **RHYTHM 3:** each zone has its own layout (split hero, scroll story, step
   rail, readout grid, profile and table, ledger, index).
 - **MOTION 2:** the three scenarios loop on load. Keep each action in view
@@ -80,6 +99,10 @@ sea floor, dial ENERGY 3 / RHYTHM 3 / MOTION 2.
   keyboard focus during playback. Suspend the clock offscreen or when hidden.
   Reduced motion disables automatic playback, drift, transitions and smooth
   scrolling. Scrolling still selects each frame. Play is always available.
+- **MOTION 3, atmosphere:** rays, swell, bubbles, marine snow and glow are
+  slow loops behind the content, with no pointer events. Reduced motion
+  stops all of them and the script adds no bubbles. The gauge, sonar and
+  ascent warning are hidden from assistive technology.
 
 ## Rule reasons
 
@@ -95,8 +118,8 @@ sea floor, dial ENERGY 3 / RHYTHM 3 / MOTION 2.
   the controls referenced in the instructions.
 - **Radius:** 10 px on controls and slabs, 18 px on the bench, 999 px only on
   the theme switch and the gauge.
-- **Shadow:** only under the bench and the walkthrough editor, to lift the
-  instrument off the water.
+- **Shadow:** only under the bench, the walkthrough editor and the gauge, to
+  lift the instruments off the water.
 - **Social card:** `site/assets/og-card.png` is rendered from
   `tools/og_card.html` with `tools/render_og_card.py` (Playwright). Re-render
   it after a palette change.

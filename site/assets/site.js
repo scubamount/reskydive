@@ -288,18 +288,21 @@
   }
 
   /* Depth gauge: reads the depth of the section at the middle of the viewport
-     and interpolates toward the next one. Purely decorative. */
+     and interpolates toward the next one. Like a real dive computer, it shows
+     pressure in atmospheres and warns when you ascend too fast (scroll up
+     quickly). Purely decorative. */
 
   function initDepthGauge() {
     const gauge = $(".depth-gauge");
     const zones = $all("[data-depth]");
     if (!gauge || !zones.length) return;
     const readout = $("output", gauge);
+    const ata = $(".gauge-ata", gauge);
     const deepest = Math.max(...zones.map(z => Number(z.dataset.depth)));
-    let frame;
+    let frame, alarm;
+    let last = { depth: 0, time: performance.now() };
 
-    function draw() {
-      frame = null;
+    function measure() {
       const line = innerHeight / 2;
       let depth = 0;
       zones.forEach((zone, i) => {
@@ -311,8 +314,24 @@
         depth = here + (next - here) * t;
       });
       if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) depth = deepest;
+      return depth;
+    }
+
+    function draw() {
+      frame = null;
+      const depth = measure();
+      const now = performance.now();
+      const seconds = Math.max(0.016, (now - last.time) / 1000);
+      const ascent = (last.depth - depth) / seconds;
+      last = { depth, time: now };
+      if (ascent > 30 && depth > 2) {
+        gauge.classList.add("is-fast");
+        window.clearTimeout(alarm);
+        alarm = window.setTimeout(() => gauge.classList.remove("is-fast"), 1400);
+      }
       gauge.style.setProperty("--dive", (depth / deepest).toFixed(4));
       readout.textContent = `${String(Math.round(depth)).padStart(2, "0")} m`;
+      if (ata) ata.textContent = `${(1 + depth / 10).toFixed(1)} ata`;
     }
 
     function update() {
@@ -323,9 +342,56 @@
     draw();
   }
 
+  /* Sonar: ping each depth tag once when its section comes into view. */
+
+  function initSonar() {
+    const zones = $all("[data-depth]");
+    if (!zones.length || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-sounded");
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.2 });
+    zones.forEach(zone => observer.observe(zone));
+  }
+
+  /* Bubbles rise through the shallow and middle zones, fewer as the water
+     gets deeper. Skipped when reduced motion is requested. */
+
+  function initBubbles() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const counts = { 0: 11, 5: 7, 10: 6, 18: 5, 25: 4, 32: 3, 40: 2 };
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    $all("[data-depth]").forEach(zone => {
+      const count = counts[zone.dataset.depth] ?? 3;
+      const layer = document.createElement("div");
+      layer.className = "bubbles";
+      layer.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < count; i += 1) {
+        const bubble = document.createElement("span");
+        const size = 4 + random() * 12;
+        bubble.style.setProperty("--x", `${(random() * 96 + 2).toFixed(1)}%`);
+        bubble.style.setProperty("--s", `${size.toFixed(1)}px`);
+        bubble.style.setProperty("--d", `${(9 + random() * 10 + (16 - size) * 0.4).toFixed(1)}s`);
+        bubble.style.setProperty("--delay", `${(-random() * 18).toFixed(1)}s`);
+        bubble.style.setProperty("--sway", `${(6 + random() * 14).toFixed(0)}px`);
+        layer.append(bubble);
+      }
+      zone.prepend(layer);
+    });
+  }
+
   function init() {
     initTheme();
     initDepthGauge();
+    initSonar();
+    initBubbles();
     initCopyButtons();
     initBench();
     initWalkthrough();

@@ -34,7 +34,7 @@
 <body class="">
 <a class="skip-link" href="#main">Skip to main content</a>
 
-<header class="site-header">
+<header class="site-header" id="top">
   <div class="container">
     <a class="wordmark" href="index.html" aria-label="Scubadive home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M4 10V4h6M22 4h6v6M28 22v6h-6M10 28H4v-6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8v16M8 16h16" stroke="currentColor" stroke-width="1.2" opacity=".5"/><rect x="12.5" y="12.5" width="7" height="7" fill="#FF6B45"/></svg><span>Scubadive</span></a>
     <nav class="primary-nav" aria-label="Primary">
@@ -50,7 +50,7 @@
 </header>
 
 <main id="main">
-<div class="depth-gauge" aria-hidden="true"><output>00 m</output><div class="scale"></div><div class="marker"></div><span>DEPTH</span></div>
+<div class="depth-gauge" aria-hidden="true"><output>00 m</output><div class="scale"></div><div class="marker"></div><span class="gauge-ata">1.0 ata</span><span class="gauge-alert">Ascend slowly</span></div>
 <section class="hero" data-depth="0">
   <div class="container hero-grid">
     <div class="hero-copy">
@@ -284,7 +284,7 @@
       <figcaption><span>Simulated desktop</span><a href="#run">Skip to setup ↓</a></figcaption>
     </figure>
     <div class="story-copy"><article class="story-beat" data-view="export" data-x="92.0" data-y="60.0">
-          <div>
+          <div><p class="depth-tag"><span class="depth-value">05 m</span><span>Safety stop / Watch one export</span></p>
             <span class="folio">PDF export &nbsp; / &nbsp; 01 of 04</span>
             <h3>Find Export.</h3>
             <p>You want a PDF, but the editor has no API. The model finds the File menu on screen and opens it.</p><span class="scroll-hint">↓ &nbsp; Scroll to follow the export</span>
@@ -433,6 +433,7 @@ cd scubadive</code></pre><button class="copy-btn" type="button" data-copy="cmd-c
       <a href="docs/protocol.html">Protocol</a>
       <a href="findings.html">Findings</a>
       <a href="index.html#wiki">Wiki</a>
+      <a class="ascend" href="#top">Ascend to the surface ↑</a>
     </nav>
   </div>
 </footer>
