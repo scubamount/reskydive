@@ -86,6 +86,20 @@ sea floor, dial ENERGY 4 / RHYTHM 3 / MOTION 3.
 - **Bubbles:** a few bubbles rise through each zone, fewer as the water gets
   deeper. The script adds them, so no-JavaScript and reduced-motion visitors
   get none.
+- **Sea life:** each zone has its own animals, drawn by the script and
+  swimming behind the content. A school of small fish at the surface, reef
+  fish in the shallows, a sea turtle at the thermocline, a darker mid-water
+  school, then jellyfish, lanternfish with glowing photophores and an
+  anglerfish with a lit lure at the logbook. Layers pause offscreen. No
+  JavaScript or reduced motion means no animals.
+- **Arrival:** each section announces itself. The depth tag pings, its rule
+  draws in and its depth counts up from the zone above. The gauge reads the
+  tags' own depths and names each zone beside the instrument for a moment
+  as you cross into it.
+- **Scroll reveal:** below the top, headings and text rise in as you reach
+  them, lists and steps arrive one after another, the module bars fill and
+  the evidence figures count up. Without the script or with reduced motion,
+  everything shows at once.
 
 ## Dials and motion reasons
 
@@ -99,9 +113,9 @@ sea floor, dial ENERGY 4 / RHYTHM 3 / MOTION 3.
   keyboard focus during playback. Suspend the clock offscreen or when hidden.
   Reduced motion disables automatic playback, drift, transitions and smooth
   scrolling. Scrolling still selects each frame. Play is always available.
-- **MOTION 3, atmosphere:** rays, swell, bubbles, marine snow and glow are
-  slow loops behind the content, with no pointer events. Reduced motion
-  stops all of them and the script adds no bubbles. The gauge, sonar and
+- **MOTION 3, atmosphere:** rays, swell, bubbles, sea life, marine snow and
+  glow are slow loops behind the content, with no pointer events. Reduced
+  motion stops all of them and the script adds no bubbles or animals. The gauge, sonar and
   ascent warning are hidden from assistive technology.
 
 ## Rule reasons

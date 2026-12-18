@@ -352,6 +352,17 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
 
 .depth-tag .depth-value {
   color: var(--signal);
+  white-space: nowrap;
+}
+
+/* Hero and walkthrough paragraphs set their own size and width. The depth tag
+   is a paragraph too, so restate its type here. */
+.hero-copy .depth-tag,
+.story-beat .depth-tag {
+  max-width: none;
+  margin: 0 0 var(--space-4);
+  font-size: 0.78rem;
+  line-height: 1.2;
 }
 
 .depth-tag::after {
@@ -1248,6 +1259,11 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
   font-size: 0.95rem;
 }
 
+.fixture-note a {
+  display: flex;
+  width: fit-content;
+}
+
 .table-scroll {
   overflow-x: auto;
   border-top: 1px solid var(--ink);
@@ -1695,24 +1711,23 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  --flake: 220 242 240;
   background-image:
-    radial-gradient(1.6px 1.6px at 24px 40px, rgb(220 242 240 / 0.55), transparent),
-    radial-gradient(1.2px 1.2px at 130px 90px, rgb(220 242 240 / 0.4), transparent),
-    radial-gradient(1px 1px at 70px 170px, rgb(220 242 240 / 0.45), transparent),
-    radial-gradient(1.4px 1.4px at 200px 20px, rgb(220 242 240 / 0.35), transparent);
-  background-size: 180px 200px, 240px 220px, 150px 260px, 290px 240px;
-  opacity: 0.5;
+    radial-gradient(1.5px 1.5px at 23px 41px, rgb(var(--flake) / 0.5), transparent),
+    radial-gradient(1.1px 1.1px at 131px 97px, rgb(var(--flake) / 0.4), transparent),
+    radial-gradient(1px 1px at 71px 173px, rgb(var(--flake) / 0.45), transparent),
+    radial-gradient(1.3px 1.3px at 203px 19px, rgb(var(--flake) / 0.35), transparent),
+    radial-gradient(0.9px 0.9px at 311px 251px, rgb(var(--flake) / 0.4), transparent),
+    radial-gradient(1.7px 1.7px at 97px 331px, rgb(var(--flake) / 0.3), transparent);
+  background-size: 173px 211px, 251px 197px, 317px 283px, 401px 349px, 467px 389px, 139px 367px;
+  opacity: 0.45;
 }
 
-#evidence::before { opacity: 0.75; }
+#evidence::before { opacity: 0.65; }
 
 #wiki::before {
-  opacity: 0.9;
-  background-image:
-    radial-gradient(2px 2px at 24px 40px, rgb(168 246 234 / 0.8), transparent),
-    radial-gradient(1.4px 1.4px at 130px 90px, rgb(168 246 234 / 0.55), transparent),
-    radial-gradient(1px 1px at 70px 170px, rgb(220 242 240 / 0.45), transparent),
-    radial-gradient(1.6px 1.6px at 200px 20px, rgb(168 246 234 / 0.6), transparent);
+  opacity: 0.8;
+  --flake: 168 246 234;
 }
 
 #wiki::after {
@@ -1771,13 +1786,285 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
 }
 
 @keyframes snow {
-  from { background-position: 0 0, 0 0, 0 0, 0 0; }
-  to { background-position: 0 200px, 0 440px, 0 260px, 0 480px; }
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 0 211px, 0 394px, 0 283px, 0 698px, 0 389px, 0 734px; }
 }
 
 @keyframes glow {
   from { opacity: 0.55; }
   to { opacity: 1; }
+}
+
+/* Zone sign: the gauge names each zone for a moment as you cross into it.
+   Wide screens show it beside the instrument; narrow screens at the corner. */
+.depth-gauge .gauge-zone {
+  position: fixed;
+  right: 14px;
+  bottom: 16px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid #24434f;
+  background: rgb(7 20 27 / 0.92);
+  color: #e4f0ee;
+  font: 500 0.72rem/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(8px);
+  box-shadow: 0 12px 28px -14px rgb(0 0 0 / 0.7);
+}
+
+.depth-gauge.is-new-zone .gauge-zone {
+  opacity: 1;
+  transform: none;
+}
+
+@media (min-width: 1380px) {
+  .depth-gauge .gauge-zone {
+    position: absolute;
+    right: calc(100% + 12px);
+    bottom: auto;
+    top: 6px;
+    transform: translateX(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .depth-gauge .gauge-zone { transition: opacity 0.35s ease, transform 0.35s ease; }
+}
+
+/* Arrival: each depth tag's rule draws in when its section is sounded. */
+.depth-tag::after {
+  transform-origin: 0 50%;
+}
+
+.has-sonar [data-depth]:not(.is-sounded) .depth-tag::after {
+  transform: scaleX(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .depth-tag::after { transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s; }
+}
+
+/* Sea life. Colors per zone; the script draws the animals. */
+.sealife {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+  --fish: #3d8b93;
+  --fin: color-mix(in srgb, var(--fish) 80%, #000);
+  --eye: rgb(255 255 255 / 0.85);
+  --glow: #a8f6ea;
+  opacity: 0.55;
+}
+
+.sealife .critter { display: block; overflow: visible; fill: var(--fish); }
+.sealife .critter .fin { fill: var(--fin); }
+.sealife .critter .eye { fill: var(--eye); }
+
+.swimmer {
+  position: absolute;
+  top: var(--y);
+  left: 0;
+  width: 0;
+  height: 0;
+  animation: swim var(--d) linear var(--delay) infinite;
+}
+
+.swimmer.to-left { animation-name: swim-left; }
+.swimmer.to-left .critter { transform: scaleX(-1); }
+
+.swimmer .fish {
+  position: absolute;
+  left: var(--dx);
+  top: var(--dy);
+  animation: bob var(--bob) ease-in-out var(--lag) infinite alternate;
+}
+
+.critter .tail {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: wag 0.5s ease-in-out infinite alternate;
+}
+
+.tint-coral { --fish: #d06a43; }
+.tint-gold { --fish: #c99a2e; }
+.tint-deep { --fish: #0a3443; --eye: rgb(207 231 230 / 0.6); }
+
+[data-depth="5"] > .sealife { opacity: 0.7; }
+
+[data-depth="10"] > .sealife {
+  opacity: 0.8;
+  --fish: #0b3f4d;
+  --fin: #093543;
+}
+
+.critter.turtle .shell { fill: none; stroke: #3f8f95; stroke-width: 1.2; }
+.critter.turtle .flipper {
+  transform-box: fill-box;
+  transform-origin: 0 100%;
+  animation: paddle 1.8s ease-in-out infinite alternate;
+}
+.critter.turtle .flipper.back { transform-origin: 0 0; animation-delay: -0.9s; }
+
+[data-depth="18"] > .sealife { opacity: 0.6; }
+
+[data-depth="25"] > .sealife,
+[data-depth="32"] > .sealife,
+[data-depth="40"] > .sealife {
+  opacity: 0.85;
+  --fish: #072535;
+  --fin: #061d2a;
+  --eye: rgb(168 246 234 / 0.7);
+}
+
+.drifter {
+  position: absolute;
+  left: var(--x);
+  bottom: -90px;
+  animation: drift var(--d) linear var(--delay) infinite;
+}
+
+.critter.jelly { fill: none; }
+.critter.jelly .bell {
+  fill: rgb(168 246 234 / 0.2);
+  stroke: var(--glow);
+  stroke-width: 1.2;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: pulse 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 4px rgb(168 246 234 / 0.6));
+}
+.critter.jelly .tentacles {
+  fill: none;
+  stroke: rgb(168 246 234 / 0.5);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: trail 3.2s ease-in-out infinite alternate;
+}
+
+.critter .lights { fill: var(--glow); filter: drop-shadow(0 0 3px var(--glow)); }
+
+.critter.angler .jaw { fill: var(--fin); }
+.critter.angler .teeth { fill: none; stroke: #cfe7e6; stroke-width: 1; stroke-linejoin: round; }
+.critter.angler .lure-line { fill: none; stroke: var(--fin); stroke-width: 1.4; }
+.critter.angler .lure {
+  fill: #ffd3a3;
+  filter: drop-shadow(0 0 6px #ffd3a3);
+  animation: lure 2.2s ease-in-out infinite alternate;
+}
+
+[data-theme="night"] .sealife { --fish: #6fb7bb; opacity: 0.38; }
+[data-theme="night"] [data-depth="5"] > .sealife { opacity: 0.5; }
+[data-theme="night"] [data-depth="10"] > .sealife { --fish: #1b5966; --fin: #164b57; opacity: 0.7; }
+[data-theme="night"] .tint-deep { --fish: #1a5160; }
+[data-theme="night"] [data-depth="25"] > .sealife,
+[data-theme="night"] [data-depth="32"] > .sealife,
+[data-theme="night"] [data-depth="40"] > .sealife { --fish: #0e3242; --fin: #0b2836; opacity: 0.85; }
+
+.sealife.is-resting * { animation-play-state: paused; }
+
+@keyframes swim {
+  from { transform: translateX(-240px); }
+  to { transform: translateX(calc(100cqw + 40px)); }
+}
+
+@keyframes swim-left {
+  from { transform: translateX(calc(100cqw + 40px)); }
+  to { transform: translateX(-240px); }
+}
+
+@keyframes bob {
+  from { transform: translateY(-4px); }
+  to { transform: translateY(4px); }
+}
+
+@keyframes wag {
+  from { transform: rotate(-14deg); }
+  to { transform: rotate(14deg); }
+}
+
+@keyframes paddle {
+  from { transform: rotate(-8deg); }
+  to { transform: rotate(10deg); }
+}
+
+@keyframes drift {
+  0% { transform: translate(0, 0); opacity: 0; }
+  8% { opacity: 1; }
+  50% { transform: translate(28px, calc(-50cqh - 45px)); }
+  92% { opacity: 1; }
+  100% { transform: translate(-10px, calc(-100cqh - 110px)); opacity: 0; }
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1, 1); }
+  40% { transform: scale(1.08, 0.86); }
+}
+
+@keyframes trail {
+  from { transform: skewX(-6deg); }
+  to { transform: skewX(6deg); }
+}
+
+@keyframes lure {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+/* Scroll reveal. The script adds .has-reveal and marks each item; items
+   stagger by their place in their group (--i). */
+@property --fill {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.has-reveal .reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.6s ease,
+    transform 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 60ms);
+}
+
+.has-reveal .reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.has-reveal .loop-figure li.reveal::before {
+  transform: scale(0);
+  transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition-delay: calc(var(--i, 0) * 60ms + 0.25s);
+}
+
+.has-reveal .loop-figure li.reveal.is-in::before {
+  transform: none;
+}
+
+.has-reveal .module-table tr.reveal {
+  transform: translateX(-12px);
+  --fill: 0;
+  transition:
+    opacity 0.5s ease,
+    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
+    --fill 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 45ms);
+}
+
+.has-reveal .module-table tr.reveal.is-in {
+  --fill: 1;
+}
+
+.module-table .lines i {
+  background: linear-gradient(90deg, var(--signal) calc(var(--w, 0%) * var(--fill, 1)), color-mix(in srgb, var(--ink) 10%, transparent) calc(var(--w, 0%) * var(--fill, 1)));
 }
 
 /* Responsive */
