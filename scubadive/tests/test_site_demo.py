@@ -64,7 +64,7 @@ def test_setup_command_matches_replay(tmp_path, monkeypatch, capsys):
         status, command, detail = line.split("\t")
         row = action["receipt"]
         assert (status, command) == ("ok", action["command"])
-        assert json.loads(detail) == {
+        assert build_site._rounded(json.loads(detail)) == {
             **action["detail"], "effect": row["effect"], "evidence": row["evidence"]
         }
         assert f"{row['effect']} {row['evidence']}" in page
@@ -239,3 +239,24 @@ def test_autoplay_cycles_all_scenarios_without_stealing_focus(scheme):
         page.clock.run_for(4000)
         assert page.locator("#demo-viewport").get_attribute("data-view") == "file"
         browser.close()
+
+
+def test_bench_data_has_no_platform_dependent_floats():
+    # Windows' libm differs from macOS and Linux in the last digits of
+    # log1p, so a raw float in the demo data made the generated site differ
+    # on Windows CI. Every float in the bench must round to 3 places.
+    floats = []
+
+    def walk(value):
+        if isinstance(value, float):
+            floats.append(value)
+        elif isinstance(value, dict):
+            for item in value.values():
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(build_site.build_bench())
+    assert floats
+    assert [f for f in floats if round(f, 3) != f] == []

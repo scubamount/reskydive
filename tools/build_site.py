@@ -336,7 +336,20 @@ def build_bench() -> dict[str, Any]:
             steps.append({"view": view, "result": result, "actions": actions,
                           "pointer": [pointer.x, pointer.y], "files": files})
         scenarios.append({"id": key, "title": title, "prompt": prompt, "steps": steps})
-    return {"scenarios": scenarios}
+    return _rounded({"scenarios": scenarios})
+
+
+def _rounded(value: Any) -> Any:
+    """Round floats to 3 places so the site is byte-identical on every OS.
+    Windows' libm differs from macOS and Linux in the last digits of log1p,
+    which the move durations use."""
+    if isinstance(value, float):
+        return round(value, 3)
+    if isinstance(value, dict):
+        return {k: _rounded(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_rounded(v) for v in value]
+    return value
 
 
 # Markdown renderer for the wiki and repo docs
@@ -1235,6 +1248,21 @@ def build_site_outputs() -> dict[str, bytes]:
     return outputs
 
 
+def first_difference(rel: str, target: Path, data: bytes) -> str:
+    """Name the first line that differs, so a CI failure on another OS shows why."""
+    if not target.exists():
+        return f"{rel}: missing"
+    old = target.read_bytes().decode("utf-8", "replace").splitlines()
+    new = data.decode("utf-8", "replace").splitlines()
+    for i, (a, b) in enumerate(zip(old, new), 1):
+        if a != b:
+            col = next((j for j, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+            lo = max(0, col - 120)
+            return (f"{rel}:{i}:{col}:\n  committed: ...{a[lo:col + 180]}\n"
+                    f"  generated: ...{b[lo:col + 180]}")
+    return f"{rel}: line count {len(old)} committed, {len(new)} generated"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
@@ -1258,6 +1286,8 @@ def main(argv: list[str] | None = None) -> int:
                 ", ".join(changed),
                 file=sys.stderr,
             )
+            for rel in changed[:3]:
+                print(first_difference(rel, DIST / rel, outputs[rel]), file=sys.stderr)
             return 1
         print(f"site up to date ({len(outputs)} files)")
         return 0
