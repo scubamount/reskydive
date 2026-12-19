@@ -393,6 +393,7 @@
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", relocate);
     window.addEventListener("load", relocate);
+    window.addEventListener("scubadive:layout", relocate);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(relocate);
     draw();
   }
@@ -474,11 +475,19 @@
   const SPRITES = {
     minnow: {
       box: "0 0 40 16",
-      body: '<path class="fin tail" d="M11 8 1.5 2.5 3.5 8 1.5 13.5Z"/><path d="M38 8C32 2.5 19 1.5 10 8 19 14.5 32 13.5 38 8Z"/><circle class="eye" cx="32.5" cy="7" r="1.1"/>',
+      body: '<path class="fin tail" d="M11 8 1.5 2.5 3.5 8 1.5 13.5Z"/><path d="M38 8C32 2.5 19 1.5 10 8 19 14.5 32 13.5 38 8Z"/><path class="belly" d="M36 9C30 12.5 20 13 12 9 20 11 30 11 36 9Z"/><path class="stripe" d="M14 7.6C20 6.4 28 6.4 35 7.6"/><circle class="eye" cx="32.5" cy="7" r="1.1"/>',
     },
     reef: {
       box: "0 0 50 34",
-      body: '<path class="fin tail" d="M12 17 1 6.5Q4.5 17 1 27.5Z"/><path class="fin" d="M20 8C23 1.5 33 1 37 6.5Z"/><path d="M46 17C42 5.5 28 2.5 17 8.5 12.5 11 11 14 11 17 11 20 12.5 23 17 25.5 28 31.5 42 28.5 46 17Z"/><path class="fin" d="M28 24 24 31 33 27Z"/><circle class="eye" cx="38.5" cy="14" r="1.6"/>',
+      body: '<path class="fin tail" d="M12 17 1 6.5Q4.5 17 1 27.5Z"/><path class="fin" d="M20 8C23 1.5 33 1 37 6.5Z"/><path d="M46 17C42 5.5 28 2.5 17 8.5 12.5 11 11 14 11 17 11 20 12.5 23 17 25.5 28 31.5 42 28.5 46 17Z"/><path class="band" d="M24 6.5C21 13 21 21 24 28.5L29 29.5C26 21 26 13 29 4.5Z"/><path class="belly" d="M44 19C40 26 28 29 17 24 27 26 38 25 44 19Z"/><path class="fin" d="M28 24 24 31 33 27Z"/><circle class="eye" cx="38.5" cy="14" r="1.6"/>',
+    },
+    tang: {
+      box: "0 0 46 30",
+      body: '<path class="fin tail" d="M11 15 2 6 5 15 2 24Z"/><path class="fin" d="M16 6Q28 -1 38 6Z M16 24Q28 31 38 24Z"/><path d="M44 15C40 5 24 3 14 9 11 11 10 13 10 15 10 17 11 19 14 21 24 27 40 25 44 15Z"/><path class="belly" d="M42 17C38 22 26 24 15 20 25 22 36 21 42 17Z"/><circle class="eye" cx="37" cy="12.5" r="1.4"/>',
+    },
+    ray: {
+      box: "0 0 120 60",
+      body: '<path class="fin tail" d="M24 30 0 29 0 31Z"/><path d="M104 30C98 22 88 18 78 16 64 4 46 2 34 4 52 12 58 20 60 26L44 30 60 34C58 40 52 48 34 56 46 58 64 56 78 44 88 42 98 38 104 30Z"/><path class="belly" d="M98 32C90 38 80 40 70 39 80 37 90 35 98 32Z"/><path class="fin" d="M104 30 112 25 109 30 112 35Z"/>',
     },
     turtle: {
       box: "0 0 84 52",
@@ -500,13 +509,40 @@
 
   /* Per zone: what lives there. school = fish swimming as one group. */
   const SEA = {
-    0: [{ kind: "minnow", school: 9, size: 22, y: [12, 46] }, { kind: "minnow", school: 5, size: 18, y: [58, 82], left: true }],
-    5: [{ kind: "reef", size: 44, y: [18, 40], tint: "coral" }, { kind: "reef", size: 34, y: [60, 82], left: true, tint: "gold" }, { kind: "minnow", school: 6, size: 18, y: [44, 58] }],
-    10: [{ kind: "turtle", size: 96, y: [30, 64], slow: true }],
-    18: [{ kind: "minnow", school: 12, size: 30, y: [20, 70], left: true, tint: "deep" }],
-    25: [{ kind: "jelly", size: 40, x: 8 }, { kind: "jelly", size: 28, x: 88 }, { kind: "lantern", school: 4, size: 26, y: [60, 84] }],
-    32: [{ kind: "lantern", school: 5, size: 28, y: [14, 34], left: true }, { kind: "jelly", size: 34, x: 52 }],
-    40: [{ kind: "angler", size: 104, y: [46, 72], slow: true }, { kind: "lantern", school: 3, size: 24, y: [12, 26], left: true }],
+    0: [
+      { kind: "minnow", school: 12, size: 22, y: [12, 40] },
+      { kind: "minnow", school: 7, size: 18, y: [58, 82], left: true },
+      { kind: "minnow", school: 5, size: 14, y: [44, 56], far: true },
+    ],
+    5: [
+      { kind: "reef", size: 44, y: [18, 36], tint: "coral" },
+      { kind: "reef", size: 34, y: [62, 82], left: true, tint: "gold" },
+      { kind: "tang", size: 36, y: [40, 52], tint: "blue" },
+      { kind: "tang", size: 26, y: [70, 88], left: true, tint: "blue", far: true },
+      { kind: "minnow", school: 8, size: 18, y: [44, 58] },
+    ],
+    10: [
+      { kind: "turtle", size: 96, y: [30, 64], slow: true },
+      { kind: "minnow", school: 9, size: 20, y: [12, 26], left: true, tint: "deep", far: true },
+    ],
+    18: [
+      { kind: "minnow", school: 14, size: 30, y: [20, 60], left: true, tint: "deep" },
+      { kind: "ray", size: 150, y: [66, 84], slow: true },
+    ],
+    25: [
+      { kind: "jelly", size: 40, x: 8 }, { kind: "jelly", size: 28, x: 88 }, { kind: "jelly", size: 20, x: 64 },
+      { kind: "lantern", school: 6, size: 26, y: [60, 84] },
+    ],
+    32: [
+      { kind: "lantern", school: 7, size: 28, y: [14, 34], left: true },
+      { kind: "lantern", school: 4, size: 20, y: [70, 86], far: true },
+      { kind: "jelly", size: 34, x: 52 },
+    ],
+    40: [
+      { kind: "angler", size: 104, y: [46, 72], slow: true },
+      { kind: "lantern", school: 5, size: 24, y: [12, 26], left: true },
+      { kind: "lantern", school: 3, size: 18, y: [80, 90], far: true },
+    ],
   };
 
   function sprite(kind, size) {
@@ -542,9 +578,9 @@
           return;
         }
         const swimmer = document.createElement("span");
-        swimmer.className = `swimmer${item.left ? " to-left" : ""}${item.tint ? ` tint-${item.tint}` : ""}`;
+        swimmer.className = `swimmer${item.left ? " to-left" : ""}${item.far ? " far" : ""}${item.tint ? ` tint-${item.tint}` : ""}`;
         swimmer.style.setProperty("--y", `${between(item.y).toFixed(1)}%`);
-        const pace = item.slow ? 70 : item.school ? 44 : 52;
+        const pace = (item.slow ? 70 : item.school ? 44 : 52) * (item.far ? 1.5 : 1);
         swimmer.style.setProperty("--d", `${(pace + random() * 18).toFixed(1)}s`);
         swimmer.style.setProperty("--delay", `${(-random() * pace).toFixed(1)}s`);
         const count = item.school || 1;
@@ -561,6 +597,73 @@
       zone.prepend(layer);
       layers.push(layer);
     });
+    pauseOutOfView(layers);
+  }
+
+  /* Light rays: every zone above the inside section gets a slice of one ray
+     fan. Brightness falls with page depth and reaches zero at the inside
+     section, so slices meet without a seam. The rays stay (still) when
+     reduced motion is requested. */
+
+  function initRays() {
+    const zones = $all("[data-depth]").filter(zone => Number(zone.dataset.depth) < 25);
+    if (!zones.length) return;
+    const layers = zones.map(zone => {
+      const layer = document.createElement("div");
+      layer.className = "rays";
+      layer.setAttribute("aria-hidden", "true");
+      layer.innerHTML = '<i class="soft"></i><i class="main"></i><i class="fine"></i>';
+      zone.prepend(layer);
+      return layer;
+    });
+    const surface = document.createElement("div");
+    surface.className = "undersurface";
+    surface.setAttribute("aria-hidden", "true");
+    surface.innerHTML = '<div class="plane"><i></i><i></i></div>';
+    zones[0].prepend(surface);
+    const floor = $("#inside") || zones.at(-1).nextElementSibling;
+    function place() {
+      const end = floor ? floor.getBoundingClientRect().top + scrollY : document.body.scrollHeight;
+      const light = y => Math.max(0, 1 - y / end) ** 1.5;
+      const sunX = -innerWidth * 0.12;
+      const sunY = -innerHeight * 0.5;
+      layers.forEach(layer => {
+        const zone = layer.parentElement;
+        const top = zone.getBoundingClientRect().top + scrollY;
+        const height = zone.offsetHeight;
+        layer.style.setProperty("--ray-a", light(top).toFixed(3));
+        layer.style.setProperty("--ray-m", light(top + height / 2).toFixed(3));
+        layer.style.setProperty("--ray-b", light(top + height).toFixed(3));
+        layer.style.setProperty("--sun-x", `${sunX.toFixed(0)}px`);
+        layer.style.setProperty("--sun-y", `${(sunY - top).toFixed(0)}px`);
+      });
+    }
+    let frame;
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = null; place(); });
+    };
+    place();
+    window.addEventListener("resize", schedule);
+    document.fonts?.ready.then(schedule);
+    if ("ResizeObserver" in window) new ResizeObserver(schedule).observe(document.body);
+    /* Not paused out of view: every slice must keep the same swing phase or
+       the rays would break at section edges. Transforms are cheap. */
+    requestAnimationFrame(lockToSwell);
+  }
+
+  /* One clock for the water: start every surf, ray and ripple animation at
+     the same moment, so each ray set stays in step with the swell it follows
+     and the ray slices stay aligned at section edges. */
+
+  function lockToSwell() {
+    if (!document.getAnimations) return;
+    document.getAnimations().forEach(animation => {
+      const target = animation.effect && animation.effect.target;
+      if (target && target.closest && target.closest(".surf, .rays, .undersurface")) animation.startTime = 0;
+    });
+  }
+
+  function pauseOutOfView(layers) {
     if (!("IntersectionObserver" in window)) return;
     const watcher = new IntersectionObserver(entries => {
       entries.forEach(entry => entry.target.classList.toggle("is-resting", !entry.isIntersecting));
@@ -568,48 +671,215 @@
     layers.forEach(layer => watcher.observe(layer));
   }
 
+  /* Holds: the deeper the dive, the longer each section stays on screen.
+     A held part pins in the middle of the screen while you keep scrolling,
+     and the scroll position plays its content: the command groups page
+     through, the loop stages light one by one, the ledger rows light up and
+     the figures count, the wiki groups arrive. Hold length grows with
+     depth. Scrolling back up plays it backwards. A part is held only when it
+     fits on the screen, so tall content and phones scroll normally. */
+
+  const HOLDS = [
+    { zone: "#language", parts: [".section-head", ".lang-grid"], extra: 1.1, play: playLanguage },
+    { zone: "#inside", parts: [".section-head", ".loop-figure"], extra: 1.3, play: playLoop },
+    { zone: "#evidence", parts: [".section-head", ".evidence-grid"], extra: 1.5, play: playEvidence },
+    { zone: "#wiki", parts: [".section-head", ".wiki-grid"], extra: 1.0, play: playWiki },
+  ];
+
+  function playLanguage(stage, p) {
+    const tabs = $all('[role="tab"]', stage);
+    if (!tabs.length) return;
+    const i = Math.min(tabs.length - 1, Math.floor(p * tabs.length));
+    if (stage.dataset.step !== String(i)) {
+      stage.dataset.step = String(i);
+      if (tabs[i].getAttribute("aria-selected") !== "true") tabs[i].click();
+    }
+  }
+
+  function playLoop(stage, p) {
+    const loop = $(".loop-figure", stage);
+    const items = $all("li", stage);
+    loop.style.setProperty("--draw", Math.min(1, p * 1.15).toFixed(3));
+    const active = Math.min(items.length - 1, Math.floor(p * items.length));
+    items.forEach((li, i) => {
+      li.classList.toggle("is-lit", i <= active);
+      li.classList.toggle("is-active", i === active);
+    });
+  }
+
+  function playEvidence(stage, p) {
+    const rows = $all(".identity-ledger > div", stage);
+    const lit = Math.ceil(Math.min(1, p * 1.4) * rows.length);
+    rows.forEach((row, i) => row.classList.toggle("is-on", i < lit));
+    $all(".figure", stage).forEach((figure, i) => {
+      const value = $(".value", figure);
+      const text = value.dataset.final || value.textContent.trim();
+      value.dataset.final = text;
+      const target = Number(text.replace(/,/g, ""));
+      if (!Number.isFinite(target)) return;
+      const t = Math.max(0, Math.min(1, (p - 0.15 - i * 0.12) / 0.45));
+      const n = Math.round(target * (1 - Math.pow(1 - t, 3)));
+      value.textContent = t >= 1 ? text : text.includes(",") ? n.toLocaleString("en-US") : String(n);
+      figure.classList.toggle("is-on", t > 0);
+    });
+  }
+
+  function playWiki(stage, p) {
+    const groups = $all(".wiki-group", stage);
+    const lit = Math.ceil(Math.min(1, p * 1.25) * groups.length);
+    groups.forEach((group, i) => group.classList.toggle("is-on", i < lit));
+  }
+
+  function initHolds() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const holds = [];
+    HOLDS.forEach(spec => {
+      const zone = $(spec.zone);
+      const container = zone && $(":scope > .container", zone);
+      const parts = container ? spec.parts.map(sel => $(`:scope > ${sel}`, container)) : [];
+      if (!parts.length || parts.some(part => !part)) return;
+      const track = document.createElement("div");
+      track.className = "hold-track";
+      const stage = document.createElement("div");
+      stage.className = "hold-stage";
+      const meter = document.createElement("span");
+      meter.className = "hold-meter";
+      meter.setAttribute("aria-hidden", "true");
+      parts[0].before(track);
+      track.append(stage);
+      parts.forEach(part => stage.append(part));
+      stage.append(meter);
+      holds.push({ ...spec, zone, track, stage, head: parts[0], on: false });
+    });
+    if (!holds.length) return;
+
+    /* Command groups differ in length; reserve the tallest so the stage
+       does not jump while the groups page through. */
+    const panels = $all(".grammar-panel");
+    if (panels.length) {
+      const shown = panels.find(panel => !panel.hidden);
+      let tallest = 0;
+      panels.forEach(panel => {
+        const was = panel.hidden;
+        panel.hidden = false;
+        tallest = Math.max(tallest, panel.offsetHeight);
+        panel.hidden = was;
+      });
+      if (shown) shown.hidden = false;
+      panels[0].parentElement.style.setProperty("--panel-min", `${tallest}px`);
+      panels[0].parentElement.classList.add("has-panel-min");
+    }
+
+    function layout() {
+      const h = window.innerHeight;
+      const wide = window.innerWidth >= 700;
+      holds.forEach(hold => {
+        /* Hold heading and content together when they fit; otherwise hold
+           the content alone and let the heading scroll past first. */
+        const head = hold.head;
+        if (head.parentElement !== hold.stage) hold.stage.prepend(head);
+        hold.track.style.height = "";
+        let height = hold.stage.offsetHeight;
+        if (height > h - 48) {
+          hold.track.before(head);
+          height = hold.stage.offsetHeight;
+        }
+        hold.on = wide && height <= h - 48;
+        hold.zone.classList.toggle("is-held", hold.on);
+        if (!hold.on) {
+          if (head.parentElement !== hold.stage) hold.stage.prepend(head);
+          hold.stage.style.top = "";
+          return;
+        }
+        hold.span = Math.round(h * hold.extra);
+        hold.top = Math.max(24, Math.round((h - height) / 2));
+        hold.track.style.height = `${height + hold.span}px`;
+        hold.stage.style.top = `${hold.top}px`;
+      });
+      window.dispatchEvent(new Event("scubadive:layout"));
+    }
+
+    let frame = null;
+    function update() {
+      frame = null;
+      holds.forEach(hold => {
+        if (!hold.on) return;
+        const r = hold.track.getBoundingClientRect();
+        const p = Math.max(0, Math.min(1, (hold.top - r.top) / hold.span));
+        hold.stage.style.setProperty("--hold", p.toFixed(3));
+        hold.play(hold.stage, p);
+      });
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+
+    layout();
+    update();
+    let resizeFrame = null;
+    window.addEventListener("resize", () => {
+      if (!resizeFrame) resizeFrame = requestAnimationFrame(() => { resizeFrame = null; layout(); update(); });
+    });
+    document.fonts?.ready.then(() => { layout(); update(); });
+    window.addEventListener("scroll", schedule, { passive: true });
+  }
+
   /* Scroll reveal: below the top of the page, each section comes in as you
-     reach it. Headings and text rise in, lists arrive one item after another,
-     the module bars fill and the evidence figures count up. Nothing is hidden
-     without the script or when reduced motion is requested. */
+     reach it, and goes back as you scroll up past it, so the page reads the
+     same in both directions. Two-column parts slide in from their own side:
+     the left column from the left, the right column from the right. Lists
+     arrive one item after another, the module bars fill and the evidence
+     figures count up each time they come in. Nothing is hidden without the
+     script or when reduced motion is requested. */
 
   const REVEAL = [
-    ".section .section-head > div > *",
-    ".section .section-head > p",
-    ".run-index li",
-    ".run-step",
-    ".outcomes li",
-    ".limits > div",
-    ".grammar-note",
-    ".grammar-tabs",
-    ".loop-figure li",
-    ".loop-figure figcaption",
-    ".fixture-note",
-    ".module-table tbody tr",
-    ".identity-ledger > div",
-    ".evidence-link",
-    ".figure",
-    ".evidence-meta",
-    ".wiki-group h3",
-    ".wiki-group li",
+    [".section .section-head > div > *", "left"],
+    [".section .section-head > p", "right"],
+    [".run-index li", "left"],
+    [".run-step", "right"],
+    [".outcomes li", "right"],
+    [".limits > div", "left"],
+    [".grammar-note", "left"],
+    [".grammar-tabs", "right"],
+    [".grammar-panel:not([hidden])", "right"],
+    [".loop-figure li", "up"],
+    [".loop-figure figcaption", "up"],
+    [".fixture-note", "up"],
+    [".module-table tbody tr", "row"],
+    [".identity-ledger > div", "left"],
+    [".evidence-link", "left"],
+    [".figure", "right"],
+    [".evidence-meta", "right"],
+    [".wiki-group h3", "up"],
+    [".wiki-group li", "up"],
   ];
 
   function countFigure(figure) {
+    if (figure.closest(".is-held")) return;
     const value = $(".value", figure);
-    if (!value || value.dataset.counted) return;
-    const text = value.textContent.trim();
+    if (!value || value.dataset.counting) return;
+    const text = value.dataset.final || value.textContent.trim();
+    value.dataset.final = text;
     const target = Number(text.replace(/,/g, ""));
     if (!Number.isFinite(target) || target === 0) return;
-    value.dataset.counted = "1";
+    value.dataset.counting = "1";
     const grouped = text.includes(",");
     const start = performance.now();
     const length = Math.min(1400, 500 + target / 6);
     function step(now) {
+      if (!figure.classList.contains("is-in")) {
+        delete value.dataset.counting;
+        value.textContent = text;
+        return;
+      }
       const t = Math.min(1, (now - start) / length);
       const n = Math.round(target * (1 - Math.pow(1 - t, 3)));
       value.textContent = grouped ? n.toLocaleString("en-US") : String(n);
       if (t < 1) requestAnimationFrame(step);
-      else value.textContent = text;
+      else {
+        value.textContent = text;
+        delete value.dataset.counting;
+      }
     }
     requestAnimationFrame(step);
   }
@@ -618,7 +888,7 @@
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (!("IntersectionObserver" in window)) return;
     const items = [];
-    REVEAL.forEach(selector => {
+    REVEAL.forEach(([selector, side]) => {
       const found = $all(selector).filter(el => !el.closest("[hidden]"));
       const counts = new Map();
       found.forEach(el => {
@@ -626,6 +896,7 @@
         const i = counts.get(group) || 0;
         counts.set(group, i + 1);
         el.style.setProperty("--i", String(Math.min(i, 12)));
+        el.dataset.from = side;
         el.classList.add("reveal");
         items.push(el);
       });
@@ -634,13 +905,83 @@
     root.classList.add("has-reveal");
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("is-in");
-        if (entry.target.classList.contains("figure")) countFigure(entry.target);
-        observer.unobserve(entry.target);
+        const el = entry.target;
+        if (entry.isIntersecting) {
+          el.classList.add("is-in");
+          if (el.classList.contains("figure")) countFigure(el);
+        } else if (entry.boundingClientRect.top > 0) {
+          /* Left through the bottom edge: the reader scrolled back up past
+             it, so it slides back out and plays again on the way down.
+             Items that leave through the top stay in place. */
+          el.classList.remove("is-in");
+        }
       });
     }, { rootMargin: "0px 0px -8% 0px" });
     items.forEach(el => observer.observe(el));
+    initScrub();
+  }
+
+  /* Scroll-linked parts: they follow the scroll position itself, in both
+     directions, instead of playing once.
+     - The loop figure draws its dashed track and lights each stage as the
+       figure crosses the screen.
+     - The Get started index marks the step you are reading and fills its
+       rail as you go through the steps.
+     - Each section heading drifts a little slower than the page, so the
+       depth tags read as a layer above the text.
+     One passive scroll listener, at most one update per frame, and only
+     custom properties and classes change. */
+
+  function initScrub() {
+    const vh = () => window.innerHeight || 1;
+    const clamp = n => Math.max(0, Math.min(1, n));
+    const loop = $(".loop-figure");
+    const loopItems = loop ? $all("li", loop) : [];
+    const index = $(".run-index");
+    const indexItems = index ? $all("li", index) : [];
+    const steps = $all(".run-step");
+    const runSteps = $(".run-steps");
+    const heads = $all(".section .section-head");
+    let frame = null;
+
+    function update() {
+      frame = null;
+      const h = vh();
+      if (loop && !loop.closest(".is-held")) {
+        const r = loop.getBoundingClientRect();
+        const p = clamp((h * 0.85 - r.top) / (h * 0.5));
+        loop.style.setProperty("--draw", p.toFixed(3));
+        loopItems.forEach((li, i) => li.classList.toggle("is-lit", p >= (i + 0.5) / loopItems.length));
+      }
+      if (index && runSteps) {
+        let current = -1;
+        steps.forEach((step, i) => {
+          if (step.getBoundingClientRect().top < h * 0.5) current = i;
+        });
+        indexItems.forEach((li, i) => li.classList.toggle("is-current", i === current));
+        /* The rail fills down to the marker of the step you are reading. */
+        const li = indexItems[current];
+        const fill = li ? (li.offsetTop + li.offsetHeight / 2) / Math.max(1, index.clientHeight) : 0;
+        index.style.setProperty("--progress", clamp(fill).toFixed(3));
+      }
+      heads.forEach(head => {
+        if (head.closest(".is-held")) {
+          head.style.removeProperty("--drift-y");
+          return;
+        }
+        const r = head.getBoundingClientRect();
+        if (r.bottom < -100 || r.top > h + 100) return;
+        head.style.setProperty("--drift-y", `${((r.top + r.height / 2 - h / 2) * -0.08).toFixed(1)}px`);
+      });
+    }
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    root.classList.add("has-scrub");
+    update();
   }
 
   function init() {
@@ -648,7 +989,9 @@
     initDepthGauge();
     initSonar();
     initBubbles();
+    initRays();
     initSeaLife();
+    initHolds();
     initReveal();
     initCopyButtons();
     initBench();

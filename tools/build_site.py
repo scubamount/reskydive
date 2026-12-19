@@ -699,6 +699,12 @@ def page_shell(
 ) -> str:
     root = "../" if "/" in out_rel else ""
     page_url = SITE_URL if out_rel == "index.html" else SITE_URL + out_rel
+    surf = (
+        '\n  <div class="surf" aria-hidden="true"><i class="back"></i><i class="mid"></i>'
+        '<i class="front"></i><i class="foam"></i></div>'
+        if body_class == "home"
+        else ""
+    )
     nav = f"""
 <header class="site-header" id="top">
   <div class="container">
@@ -712,7 +718,7 @@ def page_shell(
       <a href="{REPO_URL}" target="_blank" rel="noopener">GitHub</a>
     </nav>
     <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Dark mode</button>
-  </div>
+  </div>{surf}
 </header>"""
     footer = f"""
 <footer class="site-footer">
@@ -1133,6 +1139,7 @@ def build_index(
         description="Use your own model to control desktop apps. Watch a simulated PDF export, get visual guidance or test a dialog. Then try the Python commands locally.",
         body=body,
         out_rel="index.html",
+        body_class="home",
     )
 
 

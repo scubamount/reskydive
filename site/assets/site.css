@@ -56,7 +56,8 @@
   --signal: #0a5a62;
   --focus: #983007;
   --bubble: rgb(10 90 98 / 0.4);
-  --ray: rgb(255 255 255 / 0.55);
+  --ray: rgb(255 255 255 / 0.5);
+  --ray-haze: rgb(255 255 255 / 0.22);
   --code-bg: color-mix(in srgb, var(--ink) 8%, transparent);
   --ok: #0a5a62;
 
@@ -97,7 +98,8 @@
   --w8: #050e14;
   --z-floor: #03090d;
   --bubble: rgb(228 240 238 / 0.3);
-  --ray: rgb(190 230 235 / 0.16);
+  --ray: rgb(190 230 235 / 0.2);
+  --ray-haze: rgb(150 210 220 / 0.1);
 
   --paper-raised: #12333f;
   --ink: #e4f0ee;
@@ -260,6 +262,125 @@ code {
   padding-block: var(--space-2);
 }
 
+/* On the home page the header is the sky above the dive site, and the surf
+   below rolls where it meets the water, so the page starts above the
+   surface. */
+.home .site-header {
+  --sky-top: #d9eef8;
+  --sky-low: #f6f1e4;
+  --swell: color-mix(in srgb, var(--w0) 45%, var(--w2));
+  --swell-mid: color-mix(in srgb, var(--w0) 75%, var(--w2));
+  position: relative;
+  isolation: isolate;
+  border-bottom: 0;
+  padding-bottom: 30px;
+  background: linear-gradient(180deg, var(--sky-top), var(--sky-low));
+}
+
+[data-theme="night"] .home .site-header {
+  --sky-top: #06121d;
+  --sky-low: #15314a;
+  --swell: color-mix(in srgb, var(--w0) 55%, #3e8fa0);
+  --swell-mid: color-mix(in srgb, var(--w0) 78%, #3e8fa0);
+  background:
+    radial-gradient(1px 1px at 8% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 23% 62%, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 41% 22%, #fff, transparent),
+    radial-gradient(1px 1px at 57% 48%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1px 1px at 72% 18%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 88% 40%, rgb(255 255 255 / 0.8), transparent),
+    radial-gradient(1px 1px at 95% 70%, rgb(255 255 255 / 0.5), transparent),
+    linear-gradient(180deg, var(--sky-top), var(--sky-low));
+}
+
+.home .site-header .container {
+  position: relative;
+  z-index: 1;
+}
+
+/* The surf: three swells roll at different speeds and directions, the
+   nearest carries a line of foam. Each layer is twice as wide as one wave
+   tile and slides by exactly one tile, so the loop is seamless and only a
+   transform animates. */
+.surf {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 34px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.surf i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(100% + var(--tile));
+  height: var(--h);
+  /* Each swell is lit from above: a bright crest shading into a darker
+     trough, so the layers read as rounded water, not flat cut-outs. */
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--surf-fill), #fff var(--crest, 30%)) 30%,
+    var(--surf-fill) 60%,
+    color-mix(in srgb, var(--surf-fill), var(--w2) var(--trough, 25%)));
+  -webkit-mask: var(--wave) repeat-x bottom / var(--tile) var(--h);
+  mask: var(--wave) repeat-x bottom / var(--tile) var(--h);
+  will-change: transform;
+}
+
+.surf .back {
+  --tile: 360px;
+  --h: 34px;
+  --surf-fill: var(--swell);
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='34' viewBox='0 0 360 34'%3E%3Cpath d='M0 16C90 7, 135 7, 180 16S270 25, 360 16V34H0z'/%3E%3C/svg%3E");
+}
+
+.surf .mid {
+  --tile: 240px;
+  --h: 26px;
+  --surf-fill: var(--swell-mid);
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='26' viewBox='0 0 240 26'%3E%3Cpath d='M0 12C60 6, 90 6, 120 12S180 18, 240 12V26H0z'/%3E%3C/svg%3E");
+}
+
+.surf .front {
+  --tile: 160px;
+  --h: 18px;
+  --surf-fill: var(--w0);
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='18' viewBox='0 0 160 18'%3E%3Cpath d='M0 8C40 4, 60 4, 80 8S120 12, 160 8V18H0z'/%3E%3C/svg%3E");
+}
+
+.surf .foam {
+  --tile: 160px;
+  --h: 18px;
+  --surf-fill: rgb(255 255 255 / 0.8);
+  --crest: 0%;
+  --trough: 0%;
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='18' viewBox='0 0 160 18'%3E%3Cpath d='M0 8C40 4, 60 4, 80 8S120 12, 160 8' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+[data-theme="night"] .surf .foam { --surf-fill: rgb(190 230 235 / 0.45); }
+[data-theme="night"] .surf i:not(.foam) { --crest: 14%; --trough: 30%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .surf .back { animation: surf-left 17s linear infinite; }
+  .surf .mid { animation: surf-right 11s linear infinite; }
+  .surf .front { animation: surf-left 7s linear infinite; }
+  .surf .foam { animation: surf-left 7s linear infinite, foam 3.5s ease-in-out infinite alternate; }
+}
+
+@keyframes surf-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-1 * var(--tile))); }
+}
+
+@keyframes surf-right {
+  from { transform: translateX(calc(-1 * var(--tile))); }
+  to { transform: translateX(0); }
+}
+
+@keyframes foam {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
 .wordmark {
   display: inline-flex;
   align-items: center;
@@ -526,18 +647,6 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
     radial-gradient(ellipse 60% 70% at 12% -10%, color-mix(in srgb, var(--signal) 16%, transparent), transparent 70%),
     linear-gradient(180deg, var(--zone-top), var(--zone-bottom));
   padding-block: clamp(36px, 4.5vw, 72px) clamp(64px, 7vw, 104px);
-}
-
-/* The waterline between the surface and the first dive zone. */
-.hero::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 22px;
-  z-index: 1;
-  background: var(--w1);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='22' viewBox='0 0 160 22'%3E%3Cpath d='M0 12C20 4 40 4 60 12s40 8 60 0 30-6 40-2V22H0z'/%3E%3C/svg%3E") repeat-x bottom / 160px 22px;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='22' viewBox='0 0 160 22'%3E%3Cpath d='M0 12C20 4 40 4 60 12s40 8 60 0 30-6 40-2V22H0z'/%3E%3C/svg%3E") repeat-x bottom / 160px 22px;
 }
 
 .hero-grid {
@@ -980,8 +1089,16 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
   .story-stage {
     top: 0;
     transform: none;
-    padding-block: 5svh 4px;
-    background: var(--paper);
+    padding-block: 5svh 22px;
+    /* The pinned editor must hide the beats that scroll under it, but a
+       solid fill showed as a flat band across the water. A frosted glass of
+       the water colour keeps the depth gradient and rays readable through
+       it, and the lower edge fades instead of ending in a line. */
+    background: color-mix(in srgb, var(--paper) 62%, transparent);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+    -webkit-mask: linear-gradient(180deg, #000 calc(100% - 22px), transparent);
+    mask: linear-gradient(180deg, #000 calc(100% - 22px), transparent);
     overflow: clip;
   }
   .story-stage .stage-art { width: min(100%, 70svh); margin: auto; }
@@ -1016,6 +1133,9 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
   padding-block: clamp(64px, 8vw, 120px);
   background: linear-gradient(180deg, var(--zone-top), var(--zone-bottom));
   color: var(--ink);
+  /* Side slides start off to the side; clip (not hidden) keeps sticky
+     holds working. */
+  overflow-x: clip;
 }
 
 .hero > .container,
@@ -1666,22 +1786,186 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
    snow in the deep and a faint glow at the logbook. All of it is decorative,
    sits behind the content and stops when reduced motion is requested. */
 
-.hero::before {
-  content: "";
+/* Light rays: one fan of sunlight that enters from above the top-left
+   corner, so the shafts slant across the page, and reaches
+   down to the top of the inside section. Each shallow zone draws its slice of
+   the same fan; the script gives every slice the sun's position in page
+   coordinates and its brightness at its top, middle and bottom edge, so the
+   rays line up across sections and dim smoothly with depth, with no seams.
+   Only transform and opacity animate. */
+.rays {
   position: absolute;
-  inset: -20% -25% 15%;
-  z-index: -1;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
   pointer-events: none;
-  background:
-    repeating-linear-gradient(102deg, transparent 0 6%, var(--ray) 7.5%, transparent 9.5% 15%),
-    repeating-linear-gradient(96deg, transparent 0 11%, var(--ray) 12%, transparent 13.5% 22%);
-  -webkit-mask: linear-gradient(180deg, #000 0%, transparent 85%);
-  mask: linear-gradient(180deg, #000 0%, transparent 85%);
-  filter: blur(7px);
-  opacity: 0.75;
-  transform-origin: 50% 0;
+  /* A broad haze where the light enters, behind the shafts. */
+  background: radial-gradient(95vw 130vh at calc(var(--sun-x, 30vw) + 40vw) calc(var(--sun-y, -300px) + 60vh), var(--ray-haze), transparent 70%);
+  -webkit-mask: linear-gradient(180deg, rgb(0 0 0 / var(--ray-a, 0)), rgb(0 0 0 / var(--ray-m, 0)), rgb(0 0 0 / var(--ray-b, 0)));
+  mask: linear-gradient(180deg, rgb(0 0 0 / var(--ray-a, 0)), rgb(0 0 0 / var(--ray-m, 0)), rgb(0 0 0 / var(--ray-b, 0)));
 }
 
+.rays > i {
+  position: absolute;
+  /* Overscan on every side: a small rotation about the far-away sun also
+     shifts the box vertically, which would leave a ray-free strip at the top
+     or bottom of a section. */
+  inset: -120px -240px;
+  transform-origin: calc(var(--sun-x, 30vw) + 240px) calc(var(--sun-y, -300px) + 120px);
+  will-change: transform, opacity;
+}
+
+/* Three ray sets, broad to fine. Each one is tied to a swell in the surf:
+   the broad shafts swing with the back swell, the main shafts with the
+   middle one, and the fine glints flare each time a front crest passes
+   overhead. The script starts every surf and ray animation on one clock, so
+   they stay in step across sections. */
+.rays .soft {
+  opacity: 0.5;
+  background: conic-gradient(from 0deg at calc(var(--sun-x, 30vw) + 240px) calc(var(--sun-y, -300px) + 120px),
+    transparent 100deg,
+    transparent 107.5deg, var(--ray) 112.0deg, transparent 116.5deg,
+    transparent 123.5deg, var(--ray) 127.0deg, transparent 130.5deg,
+    transparent 136.0deg, var(--ray) 141.0deg, transparent 146.0deg,
+    transparent 152.0deg, var(--ray) 156.0deg, transparent 160.0deg,
+    transparent 165.5deg, var(--ray) 170.0deg, transparent 174.5deg,
+    transparent 190deg);
+}
+
+.rays .main {
+  background: conic-gradient(from 0deg at calc(var(--sun-x, 30vw) + 240px) calc(var(--sun-y, -300px) + 120px),
+    transparent 100deg,
+    transparent 104.1deg, var(--ray) 105.8deg, transparent 107.5deg,
+    transparent 114.0deg, var(--ray) 115.0deg, transparent 116.0deg,
+    transparent 121.0deg, var(--ray) 123.0deg, transparent 125.0deg,
+    transparent 132.0deg, var(--ray) 132.8deg, transparent 133.6deg,
+    transparent 137.9deg, var(--ray) 139.5deg, transparent 141.1deg,
+    transparent 147.0deg, var(--ray) 148.0deg, transparent 149.0deg,
+    transparent 152.1deg, var(--ray) 153.8deg, transparent 155.5deg,
+    transparent 160.4deg, var(--ray) 161.2deg, transparent 162.0deg,
+    transparent 164.9deg, var(--ray) 166.2deg, transparent 167.5deg,
+    transparent 170.4deg, var(--ray) 171.2deg, transparent 172.0deg,
+    transparent 174.5deg, var(--ray) 175.5deg, transparent 176.5deg,
+    transparent 190deg);
+}
+
+.rays .fine {
+  opacity: 0.7;
+  background: conic-gradient(from 0deg at calc(var(--sun-x, 30vw) + 240px) calc(var(--sun-y, -300px) + 120px),
+    transparent 100deg,
+    transparent 109.4deg, var(--ray) 110.0deg, transparent 110.6deg,
+    transparent 119.3deg, var(--ray) 119.8deg, transparent 120.3deg,
+    transparent 127.7deg, var(--ray) 128.5deg, transparent 129.3deg,
+    transparent 137.4deg, var(--ray) 137.8deg, transparent 138.2deg,
+    transparent 144.1deg, var(--ray) 144.8deg, transparent 145.5deg,
+    transparent 151.4deg, var(--ray) 151.8deg, transparent 152.2deg,
+    transparent 157.1deg, var(--ray) 157.8deg, transparent 158.5deg,
+    transparent 163.4deg, var(--ray) 163.8deg, transparent 164.2deg,
+    transparent 167.9deg, var(--ray) 168.5deg, transparent 169.1deg,
+    transparent 172.8deg, var(--ray) 173.2deg, transparent 173.6deg,
+    transparent 177.4deg, var(--ray) 177.8deg, transparent 178.2deg,
+    transparent 190deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rays .soft { animation: rays-soft 34s ease-in-out infinite; }
+  .rays .main { animation: rays-main 22s ease-in-out infinite; }
+  .rays .fine { animation: rays-fine 7s ease-in-out infinite; }
+}
+
+@keyframes rays-soft {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50% { transform: rotate(1.4deg); }
+}
+
+@keyframes rays-main {
+  0%, 100% { transform: rotate(1.2deg); opacity: 0.85; }
+  50% { transform: rotate(-1.2deg); opacity: 1; }
+}
+
+@keyframes rays-fine {
+  0%, 100% { transform: rotate(-0.4deg); opacity: 0.25; }
+  45% { opacity: 0.9; }
+  55% { transform: rotate(0.4deg); }
+}
+
+/* The underside of the surface: a plane of light ripples seen from below,
+   laid back in perspective so it recedes toward the horizon. Its ripples
+   flow with the surf above, and it fades into the water within the first
+   fifth of the hero. Only transforms animate. */
+.undersurface {
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(130px, 24vh, 240px);
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 260px;
+  perspective-origin: 50% 140%;
+  -webkit-mask: linear-gradient(180deg, #000, rgb(0 0 0 / 0.6) 40%, transparent 92%);
+  mask: linear-gradient(180deg, #000, rgb(0 0 0 / 0.6) 40%, transparent 92%);
+}
+
+/* Right under the surf the water is shaded by the swell above it; the light
+   breaks through a little lower. This gives the surface thickness. */
+.undersurface::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 70%;
+  background: linear-gradient(180deg, var(--under-shade) 0, transparent 22%, var(--under-glow) 34%, transparent 100%);
+}
+
+.undersurface { --under-shade: rgb(10 60 75 / 0.32); --under-glow: rgb(255 255 255 / 0.4); }
+[data-theme="night"] .undersurface { --under-shade: rgb(0 0 0 / 0.9); --under-glow: rgb(160 220 230 / 0.5); }
+
+.undersurface .plane {
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 220%;
+  height: 1400px;
+  transform-origin: 50% 0;
+  transform: rotateX(-78deg);
+  overflow: hidden;
+  filter: blur(1.6px);
+}
+
+.undersurface .plane i {
+  position: absolute;
+  inset: -240px 0 0 -320px;
+  background: var(--ripple) 0 0 / 320px 240px;
+  will-change: transform;
+}
+
+.undersurface .plane i + i {
+  inset: -180px 0 0 -220px;
+  background-size: 220px 180px;
+  opacity: 0.55;
+  transform: scaleX(-1);
+}
+
+.undersurface {
+  --ripple: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'%3E%3Cpath d='M-45 -54Q-18 -56 4 -40M-45 -54Q-53 -29 -68 -8M-45 -54Q-23 -71 -9 -96M-68 -8Q-33 -14 -1 2M-68 -8Q-49 17 -41 47M-41 47Q-14 37 13 47M-41 47Q-46 70 -39 93M-39 93Q-20 97 0 98M-39 93Q-51 121 -66 147M-66 147Q-37 152 -9 144M-66 147Q-49 163 -45 186M-66 147Q-41 112 0 98M-45 186Q-20 191 4 200M-45 186Q-51 212 -68 232M-68 232Q-37 251 -1 242M-68 232Q-62 263 -41 287M4 -40Q32 -33 58 -45M4 -40Q7 -19 -1 2M-1 2Q21 5 41 -5M-1 2Q3 25 13 47M13 47Q25 58 41 56M13 47Q13 74 0 98M0 98Q31 98 59 84M0 98Q-1 122 -9 144M-9 144Q31 136 68 156M-9 144Q7 170 4 200M-9 144Q30 162 58 195M4 200Q31 200 58 195M4 200Q4 221 -1 242M-1 242Q21 247 41 235M-1 242Q6 264 13 287M-1 242Q11 276 41 296M58 -45Q82 -48 105 -39M58 -45Q56 -23 41 -5M58 -45Q83 -66 93 -97M41 -5Q68 -15 96 -13M41 -5Q50 26 41 56M41 -5Q66 28 108 36M41 56Q72 37 108 36M41 56Q45 74 59 84M41 56Q72 24 96 -13M59 84Q78 85 97 89M59 84Q76 119 68 156M68 156Q83 155 93 143M68 156Q67 177 58 195M68 156Q75 120 97 89M58 195Q81 205 105 201M58 195Q48 214 41 235M41 235Q68 223 96 227M41 235Q35 266 41 296M105 -39Q137 -48 170 -42M105 -39Q100 -26 96 -13M105 -39Q131 -15 161 4M96 -13Q130 -11 161 4M96 -13Q93 14 108 36M108 36Q137 33 160 52M108 36Q108 64 97 89M97 89Q128 78 159 90M97 89Q103 117 93 143M93 143Q133 153 175 157M93 143Q108 170 105 201M105 201Q138 211 170 198M105 201Q95 212 96 227M105 201Q144 185 175 157M96 227Q128 238 161 244M96 227Q110 250 108 276M170 -42Q199 -53 227 -39M170 -42Q157 -21 161 4M170 -42Q208 -60 224 -99M161 4Q182 -12 208 -7M161 4Q157 28 160 52M160 52Q185 49 207 36M160 52Q162 71 159 90M160 52Q173 14 208 -7M159 90Q190 93 221 93M159 90Q160 125 175 157M159 90Q186 122 224 141M175 157Q201 154 224 141M175 157Q167 177 170 198M175 157Q194 122 221 93M170 198Q198 204 227 201M170 198Q157 219 161 244M170 198Q190 214 208 233M161 244Q186 244 208 233M161 244Q153 268 160 292M161 244Q196 226 227 201M227 -39Q250 -49 275 -54M227 -39Q216 -24 208 -7M227 -39Q245 -28 252 -8M208 -7Q230 -5 252 -8M208 -7Q198 14 207 36M208 -7Q246 -24 275 -54M207 36Q244 38 279 47M207 36Q208 66 221 93M207 36Q246 63 281 93M221 93Q251 102 281 93M221 93Q231 117 224 141M221 93Q241 58 279 47M224 141Q239 146 254 147M224 141Q226 171 227 201M227 201Q252 198 275 186M227 201Q217 217 208 233M227 201Q250 179 254 147M208 233Q230 228 252 232M208 233Q217 255 207 276M275 -54Q298 -43 324 -40M275 -54Q269 -28 252 -8M252 -8Q283 9 319 2M252 -8Q261 22 279 47M279 47Q306 56 333 47M279 47Q283 70 281 93M279 47Q293 19 319 2M281 93Q301 95 320 98M281 93Q260 117 254 147M281 93Q287 124 311 144M254 147Q282 143 311 144M254 147Q263 167 275 186M275 186Q302 185 324 200M275 186Q263 209 252 232M275 186Q288 220 319 242M252 232Q284 243 319 242M252 232Q254 265 279 287M324 -40Q350 -50 378 -45M324 -40Q322 -19 319 2M319 2Q339 -7 361 -5M319 2Q327 24 333 47M319 2Q348 -22 378 -45M333 47Q348 49 361 56M333 47Q319 71 320 98M333 47Q357 64 379 84M320 98Q347 80 379 84M320 98Q325 123 311 144M320 98Q332 69 361 56M311 144Q348 157 388 156M311 144Q316 173 324 200M324 200Q352 204 378 195M324 200Q330 222 319 242M319 242Q340 237 361 235M319 242Q335 261 333 287M319 242Q346 264 361 296' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' opacity='.55'/%3E%3C/svg%3E");
+  opacity: 0.42;
+}
+
+[data-theme="night"] .undersurface { opacity: 0.13; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .undersurface .plane i { animation: ripple-a 14s linear infinite; }
+  .undersurface .plane i + i { animation: ripple-b 11s linear infinite; }
+}
+
+@keyframes ripple-a {
+  from { transform: translate(0, 0); }
+  to { transform: translate(320px, 240px); }
+}
+
+@keyframes ripple-b {
+  from { transform: scaleX(-1) translate(0, 0); }
+  to { transform: scaleX(-1) translate(220px, 180px); }
+}
 .bubbles {
   position: absolute;
   inset: 0;
@@ -1743,14 +2027,6 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero::before {
-    animation: sway 16s ease-in-out infinite alternate;
-  }
-
-  .hero::after {
-    animation: swell 7s linear infinite;
-  }
-
   .bubbles span {
     animation: bubble var(--d) linear var(--delay) infinite;
   }
@@ -1764,16 +2040,6 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
   #wiki::after {
     animation: glow 7s ease-in-out infinite alternate;
   }
-}
-
-@keyframes sway {
-  from { transform: skewX(-7deg) translateX(-3%); }
-  to { transform: skewX(7deg) translateX(3%); }
-}
-
-@keyframes swell {
-  from { -webkit-mask-position: 0 100%; mask-position: 0 100%; }
-  to { -webkit-mask-position: 160px 100%; mask-position: 160px 100%; }
 }
 
 @keyframes bubble {
@@ -1796,37 +2062,44 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
 }
 
 /* Zone sign: the gauge names each zone for a moment as you cross into it.
-   Wide screens show it beside the instrument; narrow screens at the corner. */
+   The sign reads vertically so it stays in the page margin and never covers
+   content: inside the instrument on wide screens, beside the edge bar on
+   narrow screens. */
 .depth-gauge .gauge-zone {
-  position: fixed;
-  right: 14px;
-  bottom: 16px;
-  padding: 7px 13px;
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  writing-mode: vertical-rl;
+  padding: 8px 2px;
   border-radius: 999px;
   border: 1px solid #24434f;
   background: rgb(7 20 27 / 0.92);
   color: #e4f0ee;
-  font: 500 0.72rem/1.2 var(--font-mono);
-  letter-spacing: 0.06em;
+  font: 500 0.56rem/1 var(--font-mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
   opacity: 0;
-  transform: translateY(8px);
+  transform: translate(4px, -50%);
   box-shadow: 0 12px 28px -14px rgb(0 0 0 / 0.7);
 }
 
 .depth-gauge.is-new-zone .gauge-zone {
   opacity: 1;
-  transform: none;
+  transform: translate(0, -50%);
 }
 
 @media (min-width: 1380px) {
   .depth-gauge .gauge-zone {
-    position: absolute;
-    right: calc(100% + 12px);
-    bottom: auto;
-    top: 6px;
-    transform: translateX(8px);
+    right: auto;
+    left: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: #5ed6c8;
+    font-size: 0.62rem;
+    transform: translate(-4px, -50%);
   }
 }
 
@@ -1862,9 +2135,17 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
   opacity: 0.55;
 }
 
-.sealife .critter { display: block; overflow: visible; fill: var(--fish); }
+/* max-width: none, because each swimmer is a zero-width anchor and the global
+   svg { max-width: 100% } would shrink every sprite to nothing. */
+.sealife .critter { display: block; max-width: none; overflow: visible; fill: var(--fish); }
 .sealife .critter .fin { fill: var(--fin); }
 .sealife .critter .eye { fill: var(--eye); }
+.sealife .critter .belly { fill: rgb(255 255 255 / 0.32); }
+.sealife .critter .band { fill: rgb(255 255 255 / 0.55); }
+.sealife .critter .stripe { fill: none; stroke: rgb(255 255 255 / 0.4); stroke-width: 0.8; }
+
+/* Far fish sit deeper in the water: smaller, softer and slower. */
+.swimmer.far { opacity: 0.5; }
 
 .swimmer {
   position: absolute;
@@ -1893,7 +2174,26 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
 
 .tint-coral { --fish: #d06a43; }
 .tint-gold { --fish: #c99a2e; }
+.tint-blue { --fish: #2f6fb4; --fin: #e0b23a; }
 .tint-deep { --fish: #0a3443; --eye: rgb(207 231 230 / 0.6); }
+.tint-deep .critter .belly,
+.tint-deep .critter .stripe { display: none; }
+
+.critter.ray { fill: var(--fish); }
+.critter.ray .belly { fill: rgb(255 255 255 / 0.12); }
+.critter.ray .tail { animation: none; }
+.swimmer .critter.ray { animation: glide 3.4s ease-in-out infinite alternate; transform-origin: 70% 50%; }
+.swimmer.to-left .critter.ray { animation-name: glide-left; }
+
+@keyframes glide {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(0.82); }
+}
+
+@keyframes glide-left {
+  from { transform: scale(-1, 1); }
+  to { transform: scale(-1, 0.82); }
+}
 
 [data-depth="5"] > .sealife { opacity: 0.7; }
 
@@ -2026,17 +2326,33 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
 }
 
 .has-reveal .reveal {
+  --from-x: 0px;
+  --from-y: 18px;
   opacity: 0;
-  transform: translateY(18px);
+  transform: translate(var(--from-x), var(--from-y));
   transition:
     opacity 0.6s ease,
-    transform 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
   transition-delay: calc(var(--i, 0) * 60ms);
+}
+
+/* Side slides on two-column layouts; one column on narrow screens, so
+   everything rises instead. */
+@media (min-width: 981px) {
+  .has-reveal .reveal[data-from="left"] { --from-x: -48px; --from-y: 0px; }
+  .has-reveal .reveal[data-from="right"] { --from-x: 48px; --from-y: 0px; }
 }
 
 .has-reveal .reveal.is-in {
   opacity: 1;
   transform: none;
+}
+
+/* Going out (scrolling back up) is quicker and has no stagger, so nothing
+   lags behind the reader. */
+.has-reveal .reveal:not(.is-in) {
+  transition-duration: 0.35s, 0.45s;
+  transition-delay: 0s;
 }
 
 .has-reveal .loop-figure li.reveal::before {
@@ -2061,11 +2377,142 @@ nav a, .wordmark, .hero-actions a, .run-step a, .fixture-note a, .wiki-back a {
 
 .has-reveal .module-table tr.reveal.is-in {
   --fill: 1;
+  transform: none;
 }
 
 .module-table .lines i {
   background: linear-gradient(90deg, var(--signal) calc(var(--w, 0%) * var(--fill, 1)), color-mix(in srgb, var(--ink) 10%, transparent) calc(var(--w, 0%) * var(--fill, 1)));
 }
+
+/* Scroll-linked parts (see initScrub in site.js). Without the script, or
+   with reduced motion, everything shows complete. */
+
+/* Loop figure: the dashed track draws across as the figure crosses the
+   screen, and each stage marker lights when the track reaches it. */
+.has-scrub .loop-figure ol { position: relative; }
+
+.has-scrub .loop-figure ol::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--draw, 0));
+  pointer-events: none;
+}
+
+.has-scrub .loop-figure li::before {
+  transition: background-color 0.3s ease, box-shadow 0.3s ease, transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.has-scrub .loop-figure li.is-lit::before {
+  background: var(--accent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+@media (max-width: 860px) {
+  .has-scrub .loop-figure ol::after {
+    top: 0;
+    left: -1px;
+    width: 2px;
+    height: 100%;
+    transform-origin: 50% 0;
+    transform: scaleY(var(--draw, 0));
+  }
+}
+
+/* Get started index: the rail fills as you read the steps and the current
+   step is marked. */
+.has-scrub .run-index::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--signal);
+  transform-origin: 50% 0;
+  transform: scaleY(var(--progress, 0));
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.has-scrub .run-index li { transition: opacity 0.3s ease; }
+.has-scrub .run-index:has(.is-current) li:not(.is-current) { opacity: 0.55; }
+.has-scrub .run-index li.is-current .step-text { color: var(--ink); }
+.has-scrub .run-index li.is-current .step-num { color: var(--accent); }
+
+/* Section headings drift a little slower than the page. */
+.has-scrub .section .section-head { transform: translateY(var(--drift-y, 0px)); }
+
+/* Holds (see initHolds in site.js): a deep section pins mid-screen while
+   the reader keeps scrolling, and the scroll position plays its content.
+   Without the script, with reduced motion, on phones or when a part is
+   taller than the screen, the section scrolls as normal and shows all. */
+.hold-track { position: relative; }
+
+.is-held .hold-stage {
+  position: sticky;
+  z-index: 1;
+}
+
+.hold-stage > .section-head { margin-bottom: clamp(28px, 4vw, 48px); }
+
+/* Hold meter: a thin depth line at the stage's left edge shows how far
+   through the hold the reader is. */
+.hold-meter { display: none; }
+
+.is-held .hold-meter {
+  display: block;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * clamp(14px, 2vw, 28px));
+  width: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  overflow: hidden;
+}
+
+.is-held .hold-meter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--signal);
+  transform-origin: 50% 0;
+  transform: scaleY(var(--hold, 0));
+}
+
+.has-panel-min .grammar-panel:not([hidden]) { min-height: var(--panel-min); }
+
+.is-held .grammar-panel:not([hidden]) { animation: panel-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateX(16px); }
+}
+
+/* Loop: the stage being described stands out; earlier ones stay lit. */
+.is-held .loop-figure li { transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.is-held .loop-figure li:not(.is-lit) { opacity: 0.35; }
+.is-held .loop-figure li.is-active { transform: translateY(-6px); }
+.is-held .loop-figure li.is-active strong { color: var(--accent); }
+
+/* Evidence: ledger rows light up one by one; each figure wakes as it
+   starts counting. */
+.is-held .identity-ledger > div,
+.is-held .figure,
+.is-held .wiki-group {
+  transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), border-color 0.4s ease;
+}
+
+.is-held .identity-ledger > div:not(.is-on) { opacity: 0.25; }
+.is-held .figure:not(.is-on) { opacity: 0.3; transform: scale(0.97); }
+.is-held .figure.is-on { border-color: color-mix(in srgb, var(--signal) 45%, transparent); }
+
+/* Wiki: groups arrive in turn. */
+.is-held .wiki-group:not(.is-on) { opacity: 0.2; transform: translateY(16px); }
 
 /* Responsive */
 
